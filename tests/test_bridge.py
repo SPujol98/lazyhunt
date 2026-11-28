@@ -860,6 +860,7 @@ def paced_factory(
         analyze_retry_max: int = 5,
         round_summary: bool = False,
         post_init: bool = True,
+        gray_zone: int | None = None,
     ) -> Any:
         monkeypatch.chdir(tmp_path)
         settings = clean_settings(
@@ -872,7 +873,7 @@ def paced_factory(
             round_summary=round_summary,
         )
         service, repo = _service_on_default_db(
-            llm, fetcher, analyze_retry_max=analyze_retry_max
+            llm, fetcher, analyze_retry_max=analyze_retry_max, gray_zone=gray_zone
         )
         bot = _RecordingBot()
         app = SimpleNamespace(post_init=None, bot=bot, bot_data={})
@@ -1443,12 +1444,11 @@ def test_new_item_skips_an_offer_whose_fallback_card_was_delivered(
     assert ns.bot.calls == []
 
 
-# --- Per-payload round summary (round-summary amendment D11) -------------------
+# --- Per-payload round summary: bot log only (only-matches S2) ---------------
 #
-# After the paced queue finishes a payload's batch of NEW jobs, ONE compact
-# Spanish summary goes out through the same notify channel (the recording
-# bot). Individual cards keep arriving exactly as before — the summary is
-# ADDITIONAL. Flag off / zero-new payloads → nothing.
+# After the paced queue finishes a payload's batch of NEW jobs, the round's
+# counts and discarded list go to the bot log as ONE INFO line. Telegram only
+# gets the individual cards: no round summary message, ever.
 
 from test_service import _extraction_scored
 
@@ -1467,46 +1467,79 @@ class _QueuedLlm(FakeLlmClient):
         return self._replies.pop(0)
 
 
-def test_round_summary_after_mixed_payload_batch(paced_factory: Any) -> None:
-    """3 new jobs (above/gray/below) → 2 individual cards, then ONE summary:
-    header with the beacon, zone counts, and the discard line (score — título
-    — empresa) for the below-gate job only."""
+def _round_logs(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        r.getMessage()
+        for r in caplog.records
+        if r.name == "cva.bridge"
+        and r.levelno == logging.INFO
+        and r.getMessage().startswith("📊 Round ")
+    ]
+
+
+def _no_round_message(bot: Any) -> bool:
+    return all(
+        not text.startswith(("📊 Ronda", "📊 Round")) for _c, text, _k in bot.calls
+    )
+
+
+def test_round_summary_goes_to_the_log_not_telegram(
+    paced_factory: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """3 new jobs (above/gray/below, gray zone opted in) → the 2 individual
+    cards and NO round message on Telegram; the round's counts and the
+    discarded line land in ONE INFO log line."""
+    caplog.set_level(logging.INFO, logger="cva.bridge")
     llm = _QueuedLlm([_extraction(), _extraction_scored(64), _extraction_scored(49)])
     ns = paced_factory(
-        llm=llm,
-        fetcher=_PerJobFetcher(),
-        round_summary=True,
+        llm=llm, fetcher=_PerJobFetcher(), round_summary=True, gray_zone=15
     )
     resp = _post_paced(ns.handle.port, _three_job_payload())
     assert resp.status_code == 200
     assert resp.json() == {"received": 3, "new": 3, "skipped": 0}
-    _wait_until(lambda: len(ns.bot.calls) == 3)  # breakdown + borderline + summary
+    _wait_until(lambda: len(_round_logs(caplog)) == 1)
     _time.sleep(0.1)
-    assert len(ns.bot.calls) == 3  # no extra card of any kind
 
-    _chat, breakdown, _kb = ns.bot.calls[0]
-    assert breakdown.startswith("📊")  # above-gate card, unchanged
-    _chat, borderline, _kb = ns.bot.calls[1]
-    assert borderline.startswith("🟡")  # gray-zone card, unchanged
-
-    _chat, summary, keyboard = ns.bot.calls[2]
-    lines = summary.split("\n")
-    assert lines[0] == "📊 Ronda 'Barcelona AI': 3 analizadas"
+    assert len(ns.bot.calls) == 2  # breakdown + borderline, no summary
+    assert ns.bot.calls[0][1].startswith("📊 Oferta")  # above-gate card, unchanged
+    assert ns.bot.calls[1][1].startswith("🟡")  # opted-in gray-zone card
+    assert _no_round_message(ns.bot)
+    (line,) = _round_logs(caplog)
+    assert "\n" not in line and "<a" not in line
+    assert line.startswith("📊 Round 'Barcelona AI': 3 analyzed | ")
     assert (
-        lines[1] == "🟢 1 sobre el umbral · 🟡 1 en zona gris · "
-        "⚪ 1 descartadas por umbral"
-    )
-    assert lines[2] == "Descartadas (score — título — empresa):"
-    assert (
-        '· 49/100 — <a href="https://linkedin.com/jobs/view/7770003333">'
-        "ML Engineer 2</a> @ Acme"
-    ) in lines
-    assert keyboard is None  # plain recap on the same notify channel
+        "🟢 1 above the threshold · 🟡 1 in the gray zone · ⚪ 1 discarded by threshold"
+    ) in line
+    assert "· 49/100 — ML Engineer 2 @ Acme" in line
 
 
-def test_round_summary_counts_failures_as_retry_pending(paced_factory: Any) -> None:
-    """All 3 analyses wall → zero individual cards, ONE summary counting the
-    batch as ♻️ pendientes de reintento (analyzed=0, no discard section)."""
+def test_default_settings_send_only_the_match_card(
+    paced_factory: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Default gray zone (none): of 100/64/49 against the 65 gate only the
+    match gets a card; the 64 near-miss is silent and logged as discarded."""
+    caplog.set_level(logging.INFO, logger="cva.bridge")
+    llm = _QueuedLlm([_extraction(), _extraction_scored(64), _extraction_scored(49)])
+    ns = paced_factory(llm=llm, fetcher=_PerJobFetcher(), round_summary=True)
+    resp = _post_paced(ns.handle.port, _three_job_payload())
+    assert resp.status_code == 200
+    _wait_until(lambda: len(_round_logs(caplog)) == 1)
+    _time.sleep(0.1)
+
+    assert len(ns.bot.calls) == 1
+    assert ns.bot.calls[0][1].startswith("📊 Oferta")
+    (line,) = _round_logs(caplog)
+    assert "🟢 1 above the threshold · 🟡 0 in the gray zone · " in line
+    assert "⚪ 2 discarded by threshold" in line
+    assert "· 64/100 — ML Engineer 1 @ Acme" in line
+
+
+def test_round_summary_counts_failures_as_retry_pending(
+    paced_factory: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """All 3 analyses fail → zero cards, and the log line counts the batch as
+    pending retry."""
+    caplog.set_level(logging.INFO, logger="cva.bridge")
     ns = paced_factory(
         llm=FakeLlmClient(_extraction()),
         fetcher=_WallFetcher(FetchResponse(200, "", OFFER_URL)),
@@ -1514,68 +1547,72 @@ def test_round_summary_counts_failures_as_retry_pending(paced_factory: Any) -> N
     )
     resp = _post_paced(ns.handle.port, _three_job_payload())
     assert resp.status_code == 200
-    _wait_until(lambda: len(ns.bot.calls) == 1)
+    _wait_until(lambda: len(_round_logs(caplog)) == 1)
     _time.sleep(0.1)
-    assert len(ns.bot.calls) == 1  # ONLY the summary — cards stay deferred
-    _chat, summary, _kb = ns.bot.calls[0]
-    assert summary.startswith("📊 Ronda 'Barcelona AI': 0 analizadas")
-    assert "⚪ 0 descartadas por umbral" in summary
-    assert "♻️ 3 pendientes de reintento" in summary
-    assert "Descartadas" not in summary
+    assert ns.bot.calls == []  # cards stay deferred, no summary either
+    (line,) = _round_logs(caplog)
+    assert line.startswith("📊 Round 'Barcelona AI': 0 analyzed")
+    assert "♻️ 3 pending retry" in line
 
 
-def test_round_summary_zero_new_jobs_is_silent(paced_factory: Any) -> None:
-    """Spec: a payload with 0 new jobs (all duplicates) → NO second summary,
-    no extra analysis, nothing beyond the first round's 3 messages."""
+def test_round_summary_zero_new_jobs_is_silent(
+    paced_factory: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A payload with 0 new jobs (all duplicates) → no second log line, no
+    extra analysis, nothing beyond the first round's 2 cards."""
+    caplog.set_level(logging.INFO, logger="cva.bridge")
     llm = _QueuedLlm([_extraction(), _extraction_scored(64), _extraction_scored(49)])
     ns = paced_factory(
-        llm=llm,
-        fetcher=_PerJobFetcher(),
-        round_summary=True,
+        llm=llm, fetcher=_PerJobFetcher(), round_summary=True, gray_zone=15
     )
     first = _post_paced(ns.handle.port, _three_job_payload())
     assert first.status_code == 200
-    _wait_until(lambda: len(ns.bot.calls) == 3)  # 2 cards + round-1 summary
-    _time.sleep(0.1)
+    _wait_until(lambda: len(_round_logs(caplog)) == 1)
     second = _post_paced(ns.handle.port, _three_job_payload())  # all duplicates
     assert second.status_code == 200
     assert second.json() == {"received": 3, "new": 0, "skipped": 3}
     _time.sleep(0.15)
-    assert len(ns.bot.calls) == 3  # first round only — no second summary
+    assert len(ns.bot.calls) == 2
+    assert len(_round_logs(caplog)) == 1  # first round only
     assert llm.calls == 3  # duplicates never re-analyzed
 
 
-def test_round_summary_off_keeps_pre_amendment_silence(paced_factory: Any) -> None:
-    """round_summary=false → EXACTLY the pre-amendment behavior: individual
-    cards only, never a summary card."""
+def test_round_summary_off_logs_nothing(
+    paced_factory: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """round_summary=false → individual cards only and no round log line."""
+    caplog.set_level(logging.INFO, logger="cva.bridge")
     ns = paced_factory(
         llm=_QueuedLlm([_extraction(), _extraction_scored(64), _extraction_scored(49)]),
         fetcher=_PerJobFetcher(),
         round_summary=False,
+        gray_zone=15,
     )
     resp = _post_paced(ns.handle.port, _three_job_payload())
     assert resp.status_code == 200
     _wait_until(lambda: len(ns.bot.calls) == 2)  # breakdown + borderline only
     _time.sleep(0.15)
     assert len(ns.bot.calls) == 2
-    assert all(not text.startswith("📊 Ronda") for _c, text, _k in ns.bot.calls)
+    assert _no_round_message(ns.bot)
+    assert _round_logs(caplog) == []
 
 
 def test_round_summary_after_last_item_pacing_delay(
-    paced_factory: Any, monkeypatch: pytest.MonkeyPatch
+    paced_factory: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Spec: the summary lands only AFTER the payload's last job is processed
+    """The round log line lands only AFTER the payload's last job is processed
     INCLUDING its pacing delay. Payload A(3 jobs, all above) then B(1 job):
-    during A3's inter-item sleep A's summary must NOT be sent yet; it lands
-    right after the sleep, before B's card."""
+    during A3's inter-item sleep A's line is not logged yet; it lands right
+    after the sleep, before B's card."""
+    caplog.set_level(logging.INFO, logger="cva.bridge")
     gate = threading.Event()
     events: list[tuple[str, str]] = []
-    seen: list[tuple[str, float, int]] = []  # (kind, seconds, len(bot.calls))
-    state: dict[str, Any] = {}
+    seen: list[tuple[str, float, int]] = []  # (kind, seconds, round log lines)
 
     async def fake_sleep(seconds: float) -> None:
-        bot = state.get("bot")
-        seen.append(("sleep", seconds, len(bot.calls) if bot is not None else -1))
+        seen.append(("sleep", seconds, len(_round_logs(caplog))))
         await asyncio.sleep(0)
 
     monkeypatch.setattr(bridge, "_pacing_sleep", fake_sleep)
@@ -1587,7 +1624,6 @@ def test_round_summary_after_last_item_pacing_delay(
         analyze_delay_seconds=45,
         round_summary=True,
     )
-    state["bot"] = ns.bot
     resp = _post_paced(ns.handle.port, _three_job_payload())
     assert resp.status_code == 200
     solo = _three_job_payload()
@@ -1597,21 +1633,18 @@ def test_round_summary_after_last_item_pacing_delay(
     _post_paced(ns.handle.port, solo)
     _wait_until(lambda: len(events) == 1)  # A1 analysis gated mid-flight
     gate.set()
-    # A: 3 cards + summary; B: 1 card + its own summary.
-    _wait_until(lambda: len(ns.bot.calls) == 6)
+    _wait_until(lambda: len(_round_logs(caplog)) == 2)
 
     sleeps = [entry for entry in seen if entry[0] == "sleep"]
     assert len(sleeps) == 3  # after A1, A2, A3 (B1 is the tail: no sleep)
-    assert sleeps[-1] == ("sleep", 45, 3)  # A3's delay ran BEFORE A's summary
-    assert ns.bot.calls[3][1] == (
-        "📊 Ronda 'Barcelona AI': 3 analizadas\n"
-        "🟢 3 sobre el umbral · 🟡 0 en zona gris · ⚪ 0 descartadas por umbral"
-    )
-    assert "📊 Oferta #4" in ns.bot.calls[4][1]  # B's card AFTER A's summary
-    assert ns.bot.calls[5][1] == (
-        "📊 Ronda 'Barcelona AI': 1 analizadas\n"
-        "🟢 1 sobre el umbral · 🟡 0 en zona gris · ⚪ 0 descartadas por umbral"
-    )
+    assert sleeps[-1] == ("sleep", 45, 0)  # A3's delay ran BEFORE A's line
+    assert len(ns.bot.calls) == 4  # 4 cards, no summary
+    assert _no_round_message(ns.bot)
+    counts = "🟡 0 in the gray zone · ⚪ 0 discarded by threshold"
+    assert _round_logs(caplog) == [
+        f"📊 Round 'Barcelona AI': 3 analyzed | 🟢 3 above the threshold · {counts}",
+        f"📊 Round 'Barcelona AI': 1 analyzed | 🟢 1 above the threshold · {counts}",
+    ]
     assert [_job_id_of(url) for _k, url in events] == [
         *JOB_IDS,
         "8800044444",
@@ -1671,27 +1704,31 @@ def test_notify_card_forwards_parse_mode_only_when_set(paced_factory: Any) -> No
     assert html_kwargs["parse_mode"] == "HTML"
 
 
-def test_settle_round_sends_summary_with_html_parse_mode(paced_factory: Any) -> None:
-    """``_settle_round`` sends the round-summary message through
-    ``_notify_card`` with ``parse_mode="HTML"`` — never for other cards."""
+def test_settle_round_logs_plain_text_and_sends_nothing(
+    paced_factory: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    """``_settle_round`` never sends a message; the round line is plain text
+    (no HTML anchors, entities unescaped) on one line."""
+    caplog.set_level(logging.INFO, logger="cva.bridge")
     ns = paced_factory(llm=FakeLlmClient(_extraction()), fetcher=_PerJobFetcher())
     kwargs_bot = _KwargsBot()
     ns.handle._bot = kwargs_bot
     tally = bridge._RoundTally("Barcelona AI", 1)
-    tally.record("below", 40, "Title", "Company", "https://linkedin.com/jobs/view/1")
+    tally.record("below", 40, "R&D <Lead>", "Co", "https://linkedin.com/jobs/view/1")
 
     asyncio.run_coroutine_threadsafe(ns.handle._settle_round(tally), ns.loop).result(
         timeout=5
     )
 
-    assert len(kwargs_bot.calls) == 1
-    _args, kwargs = kwargs_bot.calls[0]
-    assert kwargs["parse_mode"] == "HTML"
+    assert kwargs_bot.calls == []
+    (line,) = _round_logs(caplog)
+    assert "· 40/100 — R&D <Lead> @ Co" in line
+    assert "<a " not in line and "&amp;" not in line
 
 
 def test_settle_round_is_silent_when_nothing_was_analyzed(paced_factory: Any) -> None:
     """A round with no analyzed offer and nothing pending (all closed) sends
-    no summary at all."""
+    nothing to Telegram."""
     ns = paced_factory(llm=FakeLlmClient(_extraction()), fetcher=_PerJobFetcher())
     kwargs_bot = _KwargsBot()
     ns.handle._bot = kwargs_bot
@@ -1708,8 +1745,7 @@ def test_settle_round_is_silent_when_nothing_was_analyzed(paced_factory: Any) ->
 def test_settle_round_is_silent_when_every_offer_hit_a_wall(
     paced_factory: Any,
 ) -> None:
-    """Walled offers (stack, eligibility, language) are discarded before any
-    scoring: a round made only of them is as empty as a closed-only one."""
+    """A round made only of walled and closed offers sends nothing."""
     ns = paced_factory(llm=FakeLlmClient(_extraction()), fetcher=_PerJobFetcher())
     kwargs_bot = _KwargsBot()
     ns.handle._bot = kwargs_bot
@@ -1725,7 +1761,10 @@ def test_settle_round_is_silent_when_every_offer_hit_a_wall(
     assert kwargs_bot.calls == []
 
 
-def test_settle_round_still_sends_when_only_pending(paced_factory: Any) -> None:
+def test_settle_round_sends_nothing_when_only_pending(
+    paced_factory: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="cva.bridge")
     ns = paced_factory(llm=FakeLlmClient(_extraction()), fetcher=_PerJobFetcher())
     kwargs_bot = _KwargsBot()
     ns.handle._bot = kwargs_bot
@@ -1736,7 +1775,9 @@ def test_settle_round_still_sends_when_only_pending(paced_factory: Any) -> None:
         timeout=5
     )
 
-    assert len(kwargs_bot.calls) == 1
+    assert kwargs_bot.calls == []
+    (line,) = _round_logs(caplog)
+    assert "♻️ 1 pending retry" in line
 
 
 @pytest.mark.parametrize(

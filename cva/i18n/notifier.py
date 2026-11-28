@@ -242,6 +242,7 @@ EN: Final[dict[str, str]] = {
     "notifier.ai.button.check": "🔄 Check now",
     "notifier.ai.button.resume": "▶️ Resume",
     "notifier.status_line": "#{id} · {estado} · match {match} · {position}{tag}",
+    "notifier.status_wall": " · 🧱 {reason}",
     # --- beacons -----------------------------------------------------------------------
     "notifier.beacons_none": "🔭 No beacons configured.",
     "notifier.beacons_head": "🔭 Beacons:",
@@ -538,6 +539,7 @@ ES: Final[dict[str, str]] = {
     "notifier.ai.button.check": "🔄 Comprobar ahora",
     "notifier.ai.button.resume": "▶️ Reanudar",
     "notifier.status_line": "#{id} · {estado} · match {match} · {position}{tag}",
+    "notifier.status_wall": " · 🧱 {reason}",
     # --- beacons -----------------------------------------------------------------------
     "notifier.beacons_none": "🔭 No hay beacons configurados.",
     "notifier.beacons_head": "🔭 Beacons:",

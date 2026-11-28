@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import logging
 import sqlite3
 import threading
 import time
@@ -477,7 +478,10 @@ def test_handler_copies_duplicates_onto_the_tally(server: Any) -> None:
     assert srv.sent == []  # the round summary carries them: no separate notice
 
 
-def test_bridge_passes_tally_duplicates_to_round_summary() -> None:
+def test_bridge_logs_tally_duplicates_in_the_round_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="cva.bridge")
     tally = bridge._RoundTally("b", 1)
     tally.record("above", 80, "Other Role", "Acme", None)
     tally.duplicates = [DuplicateOffer("AI Engineer", "Acme", 7, "https://x/7")]
@@ -490,7 +494,9 @@ def test_bridge_passes_tally_duplicates_to_round_summary() -> None:
 
     stub = type("Stub", (), {"_notify_card": staticmethod(notify)})()
     asyncio.run(bridge._Bridge._settle_round(stub, tally))  # type: ignore[arg-type]
-    assert "♻️ 1 duplicadas" in sent[0] and "→ #7" in sent[0]
+    assert sent == []  # never on Telegram
+    (line,) = [r.getMessage() for r in caplog.records if r.name == "cva.bridge"]
+    assert "♻️ 1 duplicates" in line and "→ #7" in line
 
 
 def test_card_mode_duplicates_send_no_standalone_notice(server: Any) -> None:

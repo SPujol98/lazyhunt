@@ -908,6 +908,68 @@ def test_status_shows_the_analysis_score_of_analysed_offers(tmp_path: Path) -> N
     )
 
 
+def test_status_says_why_a_walled_offer_got_no_card(tmp_path: Path) -> None:
+    """/status never shows a high score of a walled offer without the reason:
+    a judge hard wall and a gate FAIL both end the line with 🧱 + the wall."""
+    from cva.match import MatchResult
+    from cva.match.gates import GateResult
+    from cva.match.judge import OfferJudgment, Wall
+
+    service, _llm = make_service(
+        tmp_path, FakeFetcher(FetchResponse(200, "", OFFER_URL))
+    )
+    repo = service._repo
+
+    def _row(n: int) -> int:
+        return repo.upsert_offer(
+            OfferInput(
+                title=f"T{n}",
+                company="C",
+                url=f"https://x/{n}",
+                text="x",
+                source="link",
+            )
+        )
+
+    judged = _row(1)
+    repo.save_match_result(judged, score=74, threshold=55, breakdown_json="{}")
+    judgment = OfferJudgment(
+        score=74,
+        verdict="discard",
+        core_role="AI Engineer",
+        fit=[],
+        walls=[Wall(text="Pide 5 años de experiencia", hard=True)],
+        gaps=[],
+        cv_base="AI_ES",
+        tailoring_hints=[],
+        rationale="r",
+    )
+    repo.save_judge_result(
+        judged, score=74, verdict="discard", judgment_json=judgment.model_dump_json()
+    )
+    gated = _row(2)
+    fail = GateResult(gate="eligibility", verdict="FAIL", reason="Fuera de la UE")
+    breakdown = MatchResult(score=80, threshold=55, breakdown=[], gates=[fail])
+    repo.save_match_result(
+        gated, score=80, threshold=55, breakdown_json=breakdown.model_dump_json()
+    )
+    plain = _row(3)
+    repo.save_match_result(plain, score=70, threshold=55, breakdown_json="{}")
+
+    message = FakeMessage()
+    asyncio.run(bot.status_command(FakeUpdate(message=message), FakeContext(service)))
+    lines = {line.split(" · ")[0]: line for line in message.replies[0].splitlines()}
+    assert lines[f"#{judged}"].endswith(" · 🧱 Pide 5 años de experiencia")
+    assert " · match 74 · " in lines[f"#{judged}"]
+    assert lines[f"#{gated}"].endswith(" · 🧱 Fuera de la UE")
+    assert "🧱" not in lines[f"#{plain}"]  # a plain match line is unchanged
+
+    one = FakeMessage()
+    context = FakeContext(service, args=[str(judged)])
+    asyncio.run(bot.status_command(FakeUpdate(message=one), context))
+    assert one.replies[0].endswith(" · 🧱 Pide 5 años de experiencia")
+
+
 # --- /beacons + /beacon resume|disable (8b; real surface replaces 8a stub) -----
 
 

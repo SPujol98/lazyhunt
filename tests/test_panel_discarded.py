@@ -128,11 +128,22 @@ def test_below_zone_listed_closest_first_with_profile_threshold(
     assert below[1].portal == "LinkedIn"
 
 
-def test_gray_and_above_zone_offers_are_not_discarded(
+def test_without_gray_zone_every_offer_below_the_gate_is_discarded(
+    env: tuple[JobService, OfferRepository],
+) -> None:
+    service, repo = env  # default: no gray zone, only matches got a card
+    _offer(repo, 1, score=64)  # below the gate: nothing was sent
+    _offer(repo, 2, score=80)  # above: notified
+    _offer(repo, 3, score=49)  # below
+    assert [d.offer_id for d in _fresh(service)] == [1, 3]
+
+
+def test_opted_in_gray_and_above_zone_offers_are_not_discarded(
     env: tuple[JobService, OfferRepository],
 ) -> None:
     service, repo = env
-    _offer(repo, 1, score=50)  # gray: [50, 65) was notified
+    service._gray_zone = 15  # advanced opt-in: [50, 65) gets a borderline card
+    _offer(repo, 1, score=50)  # gray: notified
     _offer(repo, 2, score=80)  # above: notified
     _offer(repo, 3, score=49)  # below
     assert [d.offer_id for d in _fresh(service)] == [3]

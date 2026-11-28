@@ -567,8 +567,11 @@ def _service_on_default_db(
     fetcher: FakeFetcher,
     *,
     analyze_retry_max: int = 5,
+    gray_zone: int | None = None,
 ) -> tuple[JobService, OfferRepository]:
-    """JobService over ``data/app.db`` — the SAME file the bridge conn upserts."""
+    """JobService over ``data/app.db`` — the SAME file the bridge conn upserts.
+
+    ``gray_zone`` None keeps the service's own default (no gray zone)."""
     default_db = Path("data") / "app.db"
     default_db.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(default_db, check_same_thread=False)
@@ -584,6 +587,7 @@ def _service_on_default_db(
         cache=ExtractionCache(conn),
         masters_dir=MASTERS_DIR,
         analyze_retry_max=analyze_retry_max,
+        **({} if gray_zone is None else {"gray_zone": gray_zone}),
     )
     return service, repo
 

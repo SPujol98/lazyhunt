@@ -240,19 +240,18 @@ class Settings(BaseSettings):
     analyze_delay_seconds: int = 45
     notify_min_score: int | None = None
     analyze_retry_max: int = 5
-    # notify_gray_zone (borderline amendment): scores in [gate - zone, gate)
-    # get a compact borderline card for manual review; 0 → zone disabled
-    # (pure threshold behavior, exactly the pre-amendment semantics).
-    notify_gray_zone: int = 15
+    # notify_gray_zone (advanced opt-in): scores in [gate - zone, gate) get a
+    # compact borderline card for manual review. Default 0 → zone disabled:
+    # Telegram only shows offers that reach their notify gate.
+    notify_gray_zone: int = 0
     # Backend profile (backend-profile): offers found by a backend beacon (or
     # inferred as backend from the title) use their own, laxer notify gate and
     # gray zone. backend_gray_zone None -> follows notify_gray_zone.
     backend_threshold: int = DEFAULT_BACKEND_THRESHOLD
     backend_gray_zone: int | None = None
-    # round_summary (round-summary amendment): after a payload's batch of new
-    # jobs settles, the bridge sends ONE compact Spanish round-summary card —
-    # ADDITIONAL to the individual cards. false → exactly the silent
-    # pre-amendment behavior.
+    # round_summary: after a payload's batch of new jobs settles, the bridge
+    # writes ONE INFO line with the round's counts to the bot log (never a
+    # Telegram message). false → no round line.
     round_summary: bool = True
     # cover_letter_review (cover-letter-rules): after the two letters pass the
     # validator, one extra LLM call reviews and revises them against the rule

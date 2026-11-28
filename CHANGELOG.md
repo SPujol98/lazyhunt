@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [2.0.0-beta.12] - 2026-11-29
+
+Twelfth pre-release for testers: Telegram only shows what fits you, and `/match` changes the bar.
+
+### Added
+
+- `/match` shows and changes your match threshold from Telegram (`/match 60`, `/match backend 50`); it applies to new offers at once.
+
+### Changed
+
+- Telegram only shows offers that reach your threshold: no more gray-zone cards (still available as an opt-in, `notify_gray_zone`) and no per-round summaries (the counts stay in the bot log).
+
+### Fixed
+
+- An offer the AI judge discarded for a hard wall (for example years of experience you do not have) no longer reaches Telegram as a match card with its high score: like the other walls, it gets no card, `/status` ends its line with 🧱 and the reason, and the panel lists it under the walled offers.
+
 ## [2.0.0-beta.11] - 2026-11-28
 
 Eleventh pre-release for testers: the LazyHunt name and quieter cards.
@@ -280,7 +296,8 @@ First public release.
 - Optional read-only Gmail status proposals for application replies.
 - `cli.py init` interactive setup wizard.
 
-[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.11...HEAD
+[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.12...HEAD
+[2.0.0-beta.12]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.11...v2.0.0-beta.12
 [2.0.0-beta.11]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.10...v2.0.0-beta.11
 [2.0.0-beta.10]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.9...v2.0.0-beta.10
 [2.0.0-beta.9]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.8...v2.0.0-beta.9

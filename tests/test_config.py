@@ -263,24 +263,26 @@ def test_notify_min_score_none_stays_none_not_threshold_snapshot(
     assert settings.notify_min_score is None
 
 
-def test_notify_gray_zone_default_15_non_secret_toml_and_env_overridable(
+def test_notify_gray_zone_default_0_non_secret_toml_and_env_overridable(
     config_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Gray-zone amendment: notify_gray_zone defaults to 15, is TOML-only
-    non-secret (never in the guard set), and accepts env overrides like every
-    other non-secret field. 0 = zone disabled (pure threshold behavior)."""
+    """Only matches reach Telegram: notify_gray_zone defaults to 0 (no
+    gray-zone cards) and stays an advanced opt-in. It is TOML-only non-secret
+    (never in the guard set) and accepts env overrides like every other
+    non-secret field; a positive value turns the borderline cards back on."""
     from cva.config import _SECRET_TOML_KEYS
 
     _write_config(config_dir, "threshold = 65\n")
     _secret_env(monkeypatch)
 
     settings = Settings(_env_file=None)
-    assert settings.notify_gray_zone == 15
+    assert settings.notify_gray_zone == 0
+    assert settings.backend_gray_zone is None  # follows notify_gray_zone (0)
     assert "notify_gray_zone" not in _SECRET_TOML_KEYS
 
-    _write_config(config_dir, "notify_gray_zone = 0\n")
+    _write_config(config_dir, "notify_gray_zone = 15\n")
     settings = Settings(_env_file=None)
-    assert settings.notify_gray_zone == 0  # disabled zone stays an int 0
+    assert settings.notify_gray_zone == 15  # opt-in still honoured
 
     monkeypatch.setenv("CVA_NOTIFY_GRAY_ZONE", "30")
     settings = Settings(_env_file=None)

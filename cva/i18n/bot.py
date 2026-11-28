@@ -18,6 +18,42 @@ EN: Final[dict[str, str]] = {
     # --- chat replies -------------------------------------------------------------
     "bot.usage": "Usage: {usage}",
     "bot.usage_rescue": "Usage: /rescue <id>",
+    "bot.match.head": "🎯 Match threshold: new offers get a card from this score.",
+    "bot.match.global": "· Global: {value} (threshold setting)",
+    "bot.match.family.global": "· {label}: {value} (follows the global value)",
+    "bot.match.family.backend": "· {label}: {value} (backend_threshold setting)",
+    "bot.match.family.family": "· {label}: {value} (its own, preferences.toml)",
+    "bot.match.hint": "Change it: /match 60 (global) · /match {family} 50 (one family)",
+    "bot.match.set_global": (
+        "✅ Global match threshold: {old} → {new}. It applies to new offers now; "
+        "offers already analysed keep their score."
+    ),
+    "bot.match.set_family": (
+        "✅ Match threshold of {label}: {old} → {new}. It applies to new offers "
+        "now; offers already analysed keep their score."
+    ),
+    "bot.match.bad_value": "The threshold must be a whole number from 0 to 100.",
+    "bot.match.min_score_override": (
+        "notify_min_score = {value} is set, and it decides which offers get a "
+        "card whatever /match says. Remove notify_min_score from config.toml / "
+        "config.local.toml (or CVA_NOTIFY_MIN_SCORE) and restart; nothing changed."
+    ),
+    "bot.match.env_override": (
+        "CVA_THRESHOLD is set in the environment or .env, and it wins over the "
+        "saved value at the next start. Remove CVA_THRESHOLD and restart, or "
+        "change it there; nothing changed."
+    ),
+    "bot.match.override_line": (
+        "⚠️ notify_min_score = {value} is set: every new offer gets a card from "
+        "{value}, whatever the family values below."
+    ),
+    "bot.match.global_env": "· Global: {value} (CVA_THRESHOLD environment variable)",
+    "bot.match.unknown_family": "Unknown family '{name}'. Valid: {families}.",
+    "bot.match.no_profile": (
+        "Family thresholds live in your profile's preferences.toml, and this "
+        "install has no profile (profile_dir)."
+    ),
+    "bot.match.write_failed": "The threshold could not be saved ({reason}); nothing changed.",
     "bot.cartabase_usage": "Usage: /basecover [es|en|ca] (default es)",
     "bot.cartabase_note": (
         "ℹ️ Generic letter for job portals, with no specific offer. For an "
@@ -307,6 +343,46 @@ ES: Final[dict[str, str]] = {
     # --- chat replies -------------------------------------------------------------
     "bot.usage": "Uso: {usage}",
     "bot.usage_rescue": "Uso: /rescatar <id>",
+    "bot.match.head": (
+        "🎯 Umbral de match: las ofertas nuevas reciben tarjeta desde esta puntuación."
+    ),
+    "bot.match.global": "· Global: {value} (ajuste threshold)",
+    "bot.match.family.global": "· {label}: {value} (sigue el valor global)",
+    "bot.match.family.backend": "· {label}: {value} (ajuste backend_threshold)",
+    "bot.match.family.family": "· {label}: {value} (propio, preferences.toml)",
+    "bot.match.hint": "Cámbialo: /match 60 (global) · /match {family} 50 (una familia)",
+    "bot.match.set_global": (
+        "✅ Umbral de match global: {old} → {new}. Se aplica ya a las ofertas "
+        "nuevas; las ya analizadas mantienen su puntuación."
+    ),
+    "bot.match.set_family": (
+        "✅ Umbral de match de {label}: {old} → {new}. Se aplica ya a las ofertas "
+        "nuevas; las ya analizadas mantienen su puntuación."
+    ),
+    "bot.match.bad_value": "El umbral debe ser un número entero de 0 a 100.",
+    "bot.match.min_score_override": (
+        "Está puesto notify_min_score = {value}, y decide qué ofertas reciben "
+        "tarjeta diga lo que diga /match. Quita notify_min_score de config.toml / "
+        "config.local.toml (o CVA_NOTIFY_MIN_SCORE) y reinicia; no ha cambiado nada."
+    ),
+    "bot.match.env_override": (
+        "CVA_THRESHOLD está en el entorno o en .env, y gana al valor guardado "
+        "en el próximo arranque. Quita CVA_THRESHOLD y reinicia, o cámbialo "
+        "allí; no ha cambiado nada."
+    ),
+    "bot.match.override_line": (
+        "⚠️ Está puesto notify_min_score = {value}: toda oferta nueva recibe "
+        "tarjeta desde {value}, digan lo que digan los valores por familia."
+    ),
+    "bot.match.global_env": "· Global: {value} (variable de entorno CVA_THRESHOLD)",
+    "bot.match.unknown_family": "Familia '{name}' desconocida. Válidas: {families}.",
+    "bot.match.no_profile": (
+        "Los umbrales por familia van en el preferences.toml de tu perfil, y esta "
+        "instalación no tiene perfil (profile_dir)."
+    ),
+    "bot.match.write_failed": (
+        "No se ha podido guardar el umbral ({reason}); no ha cambiado nada."
+    ),
     "bot.cartabase_usage": "Uso: /cartabase [es|en|ca] (por defecto es)",
     "bot.cartabase_note": (
         "ℹ️ Carta genérica para portales, sin oferta concreta. Para una oferta, "

@@ -25,7 +25,7 @@ EN: Final[dict[str, str]] = {
     "commands.cmd.analyze.explanation": (
         "Scores an offer against your profile. Without a link, it asks for the text."
     ),
-    "commands.cmd.analyze.example": "/analyze https://www.linkedin.com/jobs/view/123456",
+    "commands.cmd.analyze.example": "/analyze https://linkedin.com/jobs/view/123456",
     "commands.cmd.rescatar.usage": "/rescue <id>",
     "commands.cmd.rescatar.menu": "Recover a discarded offer (see /panel)",
     "commands.cmd.rescatar.explanation": (
@@ -34,8 +34,7 @@ EN: Final[dict[str, str]] = {
     "commands.cmd.rescatar.example": "/rescue 42",
     "commands.cmd.cv.menu": "Generate the CV tailored to an offer",
     "commands.cmd.cv.explanation": (
-        "CV PDF for offer #id. Role and language are optional "
-        "(picked automatically when missing)."
+        "CV PDF for offer #id; role and language are picked when missing."
     ),
     "commands.cmd.cartabase.usage": "/basecover [es|en|ca] (or /base)",
     "commands.cmd.cartabase.menu": "Your generic cover letter for portals (no offer)",
@@ -58,8 +57,8 @@ EN: Final[dict[str, str]] = {
     "commands.cmd.outcome.usage": "/outcome <id>",
     "commands.cmd.outcome.menu": "Record the outcome of an application",
     "commands.cmd.outcome.explanation": (
-        "History of sent offer #id and buttons to log how it is going. "
-        "After 10 days without news it suggests a follow-up (you send it)."
+        "History of sent offer #id and buttons to log progress. "
+        "After 10 days without news it drafts a follow-up for you to send."
     ),
     "commands.cmd.outcome.example": "/outcome 42",
     "commands.cmd.calibracion.usage": "/calibration",
@@ -87,10 +86,16 @@ EN: Final[dict[str, str]] = {
         "discarded offers (/rescue)."
     ),
     "commands.cmd.panel.example": "/panel",
+    "commands.cmd.match.usage": "/match [family] [0-100]",
+    "commands.cmd.match.menu": "Show or change your match threshold",
+    "commands.cmd.match.explanation": (
+        "Match threshold per family; with a value, sets it for new offers."
+    ),
+    "commands.cmd.match.example": "/match 60",
     "commands.cmd.keywords.usage": "/keywords [profile]",
     "commands.cmd.keywords.menu": "Log of the most requested keywords",
     "commands.cmd.keywords.explanation": (
-        "Shows the keywords seen in offers and how often (filter by profile)."
+        "Keywords seen in offers and how often, optionally for one profile."
     ),
     "commands.cmd.beacons.usage": "/beacons",
     "commands.cmd.beacons.menu": "Status of the beacons (watched searches)",
@@ -107,9 +112,9 @@ EN: Final[dict[str, str]] = {
     "commands.cmd.star.usage": "/star",
     "commands.cmd.star.menu": "Your bank of STAR stories for interviews",
     "commands.cmd.star.explanation": (
-        "Asks for the situation, task, action and result of your experiences; "
-        "then lists them (✅ complete, ✏️ missing parts) to view, edit or "
-        "delete. /skip leaves a field empty."
+        "Builds STAR stories (situation, task, action, result) and lists "
+        "them (✅ complete, ✏️ incomplete) to view, edit or delete. /skip "
+        "leaves a field empty."
     ),
     "commands.cmd.star.example": "/star",
     "commands.cmd.prep.usage": "/prep <id>",
@@ -176,7 +181,7 @@ EN: Final[dict[str, str]] = {
     "commands.button.variant.what": "switches the CV profile between {families}.",
     "commands.button.salary.label": "💶 Research salary",
     "commands.button.salary.what": (
-        "searches the web for a salary range with sources (may find nothing)."
+        "searches the web for a salary range, with sources."
     ),
     "commands.button.cover_letter.label": "✉️ Cover letter",
     "commands.button.cover_letter.what": (
@@ -194,13 +199,9 @@ EN: Final[dict[str, str]] = {
     "commands.button.mark_sent.label": "✅ Mark as sent",
     "commands.button.mark_sent.what": "same as /sent: the offer moves to «sent».",
     "commands.button.redo_cv.label": "🔄 Redo CV",
-    "commands.button.redo_cv.what": (
-        "generates the same CV again (in case the base CVs changed)."
-    ),
+    "commands.button.redo_cv.what": ("remakes the same CV (if the base CVs changed)."),
     "commands.button.outcome.label": "📝 Outcome",
-    "commands.button.outcome.what": (
-        "on a sent offer: opens /outcome to log how the application is going."
-    ),
+    "commands.button.outcome.what": ("on a sent offer: opens /outcome."),
     "commands.button.outcome_states.label": "Outcome states",
     "commands.button.outcome_states.what": (
         "Screening, Technical interview, Final interview, Offer, Accepted, "
@@ -260,7 +261,7 @@ ES: Final[dict[str, str]] = {
     "commands.cmd.analyze.explanation": (
         "Puntúa una oferta contra tu perfil. Sin enlace, pide el texto."
     ),
-    "commands.cmd.analyze.example": "/analyze https://www.linkedin.com/jobs/view/123456",
+    "commands.cmd.analyze.example": "/analyze https://linkedin.com/jobs/view/123456",
     "commands.cmd.rescatar.usage": "/rescatar <id>",
     "commands.cmd.rescatar.menu": "Recupera una oferta descartada (mira /panel)",
     "commands.cmd.rescatar.explanation": (
@@ -269,8 +270,7 @@ ES: Final[dict[str, str]] = {
     "commands.cmd.rescatar.example": "/rescatar 42",
     "commands.cmd.cv.menu": "Genera el CV adaptado a una oferta",
     "commands.cmd.cv.explanation": (
-        "PDF del CV para la oferta #id. Rol e idioma opcionales "
-        "(si faltan, se eligen solos)."
+        "PDF del CV de la oferta #id; rol e idioma se eligen solos si faltan."
     ),
     "commands.cmd.cartabase.usage": "/cartabase [es|en|ca] (o /base)",
     "commands.cmd.cartabase.menu": "Tu carta genérica para portales (sin oferta)",
@@ -294,7 +294,7 @@ ES: Final[dict[str, str]] = {
     "commands.cmd.outcome.menu": "Registra el resultado de una candidatura",
     "commands.cmd.outcome.explanation": (
         "Historial de la enviada #id y botones para anotar cómo va. "
-        "Tras 10 días sin noticias propone un seguimiento (lo envías tú)."
+        "Tras 10 días sin noticias propone un seguimiento que envías tú."
     ),
     "commands.cmd.outcome.example": "/outcome 42",
     "commands.cmd.calibracion.usage": "/calibracion",
@@ -322,10 +322,16 @@ ES: Final[dict[str, str]] = {
         "descartadas (/rescatar)."
     ),
     "commands.cmd.panel.example": "/panel",
+    "commands.cmd.match.usage": "/match [familia] [0-100]",
+    "commands.cmd.match.menu": "Ver o cambiar tu umbral de match",
+    "commands.cmd.match.explanation": (
+        "Umbral de match por familia; con valor, lo cambia para ofertas nuevas."
+    ),
+    "commands.cmd.match.example": "/match 60",
     "commands.cmd.keywords.usage": "/keywords [perfil]",
     "commands.cmd.keywords.menu": "Registro de palabras clave más demandadas",
     "commands.cmd.keywords.explanation": (
-        "Muestra las keywords vistas en ofertas y su frecuencia (filtra por perfil)."
+        "Keywords vistas en ofertas y su frecuencia, o las de un perfil."
     ),
     "commands.cmd.beacons.usage": "/beacons",
     "commands.cmd.beacons.menu": "Estado de los beacons (búsquedas vigiladas)",
@@ -342,9 +348,9 @@ ES: Final[dict[str, str]] = {
     "commands.cmd.star.usage": "/star",
     "commands.cmd.star.menu": "Tu banco de historias STAR para entrevistas",
     "commands.cmd.star.explanation": (
-        "Pregunta situación, tarea, acción y resultado de tus experiencias; "
-        "luego las lista (✅ completa, ✏️ faltan partes) para ver, editar o "
-        "borrar. /skip deja un campo vacío."
+        "Crea historias STAR (situación, tarea, acción, resultado) y las "
+        "lista (✅ completa, ✏️ incompleta) para ver, editar o borrar. /skip "
+        "deja un campo vacío."
     ),
     "commands.cmd.star.example": "/star",
     "commands.cmd.prep.usage": "/prep <id>",
@@ -408,9 +414,7 @@ ES: Final[dict[str, str]] = {
     "commands.button.variant.label": "Variante: {labels}",
     "commands.button.variant.what": "alterna el perfil del CV entre {families}.",
     "commands.button.salary.label": "💶 Investigar salario",
-    "commands.button.salary.what": (
-        "busca en la web un rango salarial con fuentes (puede no encontrar nada)."
-    ),
+    "commands.button.salary.what": ("busca en la web un rango salarial, con fuentes."),
     "commands.button.cover_letter.label": "✉️ Carta de presentación",
     "commands.button.cover_letter.what": (
         "sobre tu carta base, con la empresa investigada (y sus fuentes) "
@@ -427,13 +431,9 @@ ES: Final[dict[str, str]] = {
     "commands.button.mark_sent.label": "✅ Marcar enviada",
     "commands.button.mark_sent.what": "igual que /sent: la oferta pasa a «enviada».",
     "commands.button.redo_cv.label": "🔄 Rehacer CV",
-    "commands.button.redo_cv.what": (
-        "vuelve a generar el mismo CV (por si cambiaron los CV base)."
-    ),
+    "commands.button.redo_cv.what": ("rehace el mismo CV (si cambiaron los CV base)."),
     "commands.button.outcome.label": "📝 Resultado",
-    "commands.button.outcome.what": (
-        "en una oferta enviada: abre /outcome para anotar cómo va la candidatura."
-    ),
+    "commands.button.outcome.what": ("en una oferta enviada: abre /outcome."),
     "commands.button.outcome_states.label": "Estados del resultado",
     "commands.button.outcome_states.what": (
         "Screening, Entrevista técnica, Entrevista final, Oferta, Aceptada, "

@@ -85,6 +85,7 @@ from cva.cvgen.tailor import (
     tailor,
     without_change,
 )
+from cva.families import Family
 from cva.fetch import Fetcher, HttpxFetcher
 from cva.fsutil import atomic_write, display_path
 from cva.i18n import LEGACY_LANG, Lang, t
@@ -184,7 +185,12 @@ from cva.notifier import (
     with_no_cv_line,
 )
 from cva.onboarding.commit import WRITE_LOCK
-from cva.profile_identity import load_identity, require_identity_claim
+from cva.onboarding.match_gate import save_family_threshold, save_threshold
+from cva.profile_identity import (
+    ProfileError,
+    load_identity,
+    require_identity_claim,
+)
 from cva.profile_paths import ProfilePaths, resolve_profile_paths
 from cva.profile_persona import load_judge_persona, load_letter_bases
 from cva.profile_prefs import ProfilePrefs, load_preferences
@@ -235,6 +241,19 @@ _logger = logging.getLogger(__name__)
 
 
 BridgeZone = Literal["above", "gray", "below", "walled", "closed", "pending"]
+
+
+GateSource = Literal["family", "backend", "global"]
+
+
+class MatchGate(NamedTuple):
+    """One family's notify gate for ``/match``: its value and where it comes
+    from (``family``: ``[families.<id>] threshold`` in preferences.toml;
+    ``backend``: the ``backend_threshold`` setting; ``global``: ``threshold``)."""
+
+    family: Family
+    value: int
+    source: GateSource
 
 
 class BridgeJobOutcome(NamedTuple):
@@ -551,6 +570,30 @@ JUDGE_UNAVAILABLE_NOTE: Final[str] = (
 )
 
 _DUPLICATE_OF: Final = re.compile(re.escape(DUPLICATE_NOTE_PREFIX) + r"(\d+)")
+
+
+def threshold_from_env(env_file: Path = Path(".env")) -> bool:
+    """True when ``CVA_THRESHOLD`` comes from the environment or ``.env``
+    (pydantic-settings matches env names case-insensitively): that value
+    beats ``config.local.toml``, so ``/match`` cannot persist the global gate."""
+    if any(key.lower() == "cva_threshold" for key in os.environ):
+        return True
+    try:
+        lines = env_file.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    return any(
+        line.split("=", 1)[0].strip().removeprefix("export ").strip().lower()
+        == "cva_threshold"
+        for line in lines
+        if "=" in line and not line.lstrip().startswith("#")
+    )
+
+
+def _check_gate(value: int) -> None:
+    """A notify gate is a whole score from 0 to 100."""
+    if isinstance(value, bool) or not 0 <= value <= 100:
+        raise ServiceError.keyed("bot.match.bad_value")
 
 
 def score_zone(
@@ -899,12 +942,14 @@ class JobService:
         mirror_dir: Path | str | None = None,
         tracker_xlsx: Path | str | None = None,
         analyze_retry_max: int = 5,
-        gray_zone: int = 15,
+        gray_zone: int = 0,
         match_mode: MatchMode = "keyword",
         extraction_model: str | None = None,
         judge_model: str | None = None,
         backend_threshold: int = DEFAULT_BACKEND_THRESHOLD,
         backend_gray_zone: int | None = None,
+        notify_min_score: int | None = None,
+        threshold_env: bool = False,
         salary_table: list[ReferenceRange] | None = None,
         cover_letter_review: bool = False,
         paused_default: bool = False,
@@ -970,6 +1015,11 @@ class JobService:
         # Backend profile (backend-profile): own gate + gray zone; the gray
         # zone follows the AI one unless configured.
         self._backend_threshold = backend_threshold
+        # Gates /match cannot change (only-matches S6): notify_min_score wins
+        # over every family gate, and a CVA_THRESHOLD env value wins over
+        # config.local.toml at the next start.
+        self._notify_min_score = notify_min_score
+        self._threshold_env = threshold_env
         self._backend_gray_zone = (
             backend_gray_zone if backend_gray_zone is not None else gray_zone
         )
@@ -1053,6 +1103,8 @@ class JobService:
             judge_model=settings.judge_model,
             backend_threshold=settings.backend_threshold,
             backend_gray_zone=settings.backend_gray_zone,
+            notify_min_score=settings.notify_min_score,
+            threshold_env=threshold_from_env(),
             salary_table=_load_salary_table(paths.salary_table),
             cover_letter_review=settings.cover_letter_review,
             paused_default=settings.paused,
@@ -1938,6 +1990,13 @@ class JobService:
             threshold = family.threshold
         return threshold, gray
 
+    def _judge_hard_wall(self, offer_id: int) -> str | None:
+        """The first hard wall of the offer's stored judgment, if any."""
+        row = self._repo.latest_judge_result(offer_id)
+        if row is None:
+            return None
+        return next(iter(_judgment_walls(row.judgment_json)), None)
+
     def _ensure_profile(self, offer_id: int) -> None:
         """Stamp the profile inferred from the title when none is stored yet."""
         row = self._repo.get_offer(offer_id)
@@ -2294,10 +2353,12 @@ class JobService:
         lang = infer_language(source_data)
         apply_findings = detect_apply_instructions(source_data, self._lang)
         card_salary = self.card_extras(offer_id)
-        if wall_reason := result.walled_reason:
-            # Hard wall (non-Python backend stack, or a gate FAIL: non-EU
-            # eligibility / mandatory foreign language): no card, the offer
-            # stays 'analizada' for manual review via /status.
+        if wall_reason := result.walled_reason or self._judge_hard_wall(offer_id):
+            # Hard wall (non-Python backend stack, a gate FAIL: non-EU
+            # eligibility / mandatory foreign language, or a hard wall the
+            # judge reported, which forces its verdict to 'discard' whatever
+            # the score): no card, the offer stays 'analizada' for manual
+            # review via /status.
             _logger.info(
                 "bridge offer #%s walled: %s (score %s)",
                 offer_id,
@@ -3647,6 +3708,27 @@ class JobService:
         """The most recent offers, newest first (bot /status listing)."""
         return self._repo.recent_offers(limit)
 
+    def wall_reasons(self, offer_ids: list[int]) -> dict[int, str]:
+        """Hard-wall reason per walled offer (/status), in the UI language.
+
+        The same walls that stop the automatic card: the stored stack wall
+        or gate FAIL, else a hard wall the judge reported. Offers without a
+        wall (or without an analysis) are left out.
+        """
+        found: dict[int, str] = {}
+        for offer_id in offer_ids:
+            match = self._repo.latest_match(offer_id)
+            if match is None:
+                continue
+            try:
+                result = MatchResult.model_validate_json(match.breakdown_json)
+                walled = result.walled_reason
+            except ValidationError:
+                walled = None
+            if reason := walled or self._judge_hard_wall(offer_id):
+                found[offer_id] = display_reason(reason, self._lang)
+        return found
+
     def analysis_scores(self, offer_ids: list[int]) -> dict[int, int]:
         """Stored analysis score per analysed offer (/status match column):
         ``match_results.score``, the judge's score in hybrid mode."""
@@ -3707,8 +3789,7 @@ class JobService:
         Same decision the bot takes: a stored ``walled_reason`` (stack wall or
         gate FAIL) is "walled"; otherwise :func:`score_zone` with the profile's
         own gate and gray zone ("below" = nothing was sent). A judge hard wall
-        only counts as a wall for a below-zone score (an above/gray offer was
-        notified). The analysis date is ``match_results.created_at``, the stamp
+        is "walled" whatever the score (the bot sends no card for it either). The analysis date is ``match_results.created_at``, the stamp
         every successful ``analyze`` writes (the judge row is saved in the same
         call); the repository stores a calendar date only, so the 7-day window
         is compared by day (the 7th day back is still inside). Closed/manually discarded (``descartada``), duplicates and any
@@ -3762,7 +3843,7 @@ class JobService:
         hard = [w.text for w in judgment.walls if w.hard] if judgment else []
         if walled:
             reason, kind = walled, "walled"
-        elif zone == "below" and hard:
+        elif hard:
             reason, kind = hard[0], "walled"
         elif zone == "below":
             reason, kind = self._below_reason(judgment), "below"
@@ -3917,6 +3998,94 @@ class JobService:
     def threshold(self) -> int:
         """Configured Top-Choice threshold (notification context, CLI parity)."""
         return self._threshold
+
+    @property
+    def gate_override(self) -> int | None:
+        """``notify_min_score`` when set: the gate every new offer meets,
+        whatever ``/match`` shows per family."""
+        return self._notify_min_score
+
+    @property
+    def threshold_from_env(self) -> bool:
+        """``CVA_THRESHOLD`` is set: the global gate comes from the env."""
+        return self._threshold_env
+
+    def _refuse_overridden(self) -> None:
+        if self._notify_min_score is not None:
+            raise ServiceError.keyed(
+                "bot.match.min_score_override", value=self._notify_min_score
+            )
+
+    def match_gates(self) -> list[MatchGate]:
+        """The notify gate of every role family, the default family first."""
+        families = self._prefs.families
+        ordered = [families.default] + [
+            f for f in families.families if f.id != families.default.id
+        ]
+        gates: list[MatchGate] = []
+        for family in ordered:
+            value, _gray = self._gate_for(family.id)
+            source: GateSource = (
+                "family"
+                if family.threshold is not None
+                else "backend"
+                if family.id == "backend"
+                else "global"
+            )
+            gates.append(MatchGate(family, value, source))
+        return gates
+
+    def set_threshold(self, value: int, config_path: Path) -> int:
+        """``/match <N>``: write ``threshold`` to ``config_path``
+        (``config.local.toml``) and use it at once for new offers; returns
+        the previous value. Analysed offers are not re-evaluated."""
+        _check_gate(value)
+        self._refuse_overridden()
+        if self._threshold_env:
+            raise ServiceError.keyed("bot.match.env_override")
+        try:
+            save_threshold(config_path, value)
+        except (ValueError, OSError) as exc:
+            raise ServiceError.keyed("bot.match.write_failed", reason=exc) from exc
+        old, self._threshold = self._threshold, value
+        _logger.info("match threshold changed: %s -> %s", old, value)
+        return old
+
+    def set_family_threshold(self, name: str, value: int) -> tuple[Family, int]:
+        """``/match <family> <N>``: write ``[families.<id>] threshold`` to the
+        profile's preferences.toml and reload it, so new offers of that family
+        use it at once; returns the family and its previous gate."""
+        _check_gate(value)
+        self._refuse_overridden()
+        families = self._prefs.families
+        key = name.strip().lower()
+        family = families.get(name) or next(
+            (f for f in families.families if f.label.lower() == key), None
+        )
+        if family is None:
+            raise ServiceError.keyed(
+                "bot.match.unknown_family",
+                name=name,
+                families=", ".join(f"{f.label} ({f.id})" for f in families.families),
+            )
+        if self._paths.preferences is None:
+            raise ServiceError.keyed("bot.match.no_profile")
+        old, _gray = self._gate_for(family.id)
+        try:
+            with WRITE_LOCK:
+                save_family_threshold(
+                    self._paths.preferences,
+                    family.id,
+                    value,
+                    family_ids=self._prefs_state[0].families.ids,
+                )
+                self.reload_preferences()
+        except (ValueError, OSError, ProfileError) as exc:
+            raise ServiceError.keyed("bot.match.write_failed", reason=exc) from exc
+        _logger.info(
+            "match threshold of family %s changed: %s -> %s", family.id, old, value
+        )
+        return self._prefs.families.resolve(family.id), old
 
     @property
     def repository(self) -> OfferRepository:

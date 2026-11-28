@@ -94,6 +94,8 @@ COMMANDS: Final[tuple[Command, ...]] = (
     Command("skip", SECTION_TRACKING),
     Command("export", SECTION_TRACKING),
     Command("panel", SECTION_TRACKING),
+    # Same name in every language (owner decision): no Spanish alias.
+    Command("match", SECTION_TRACKING),
     Command("keywords", SECTION_BEACONS),
     Command("beacons", SECTION_BEACONS),
     Command("beacon", SECTION_BEACONS),

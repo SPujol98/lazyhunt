@@ -285,6 +285,13 @@ cada 60 minutos (se cambia en **Frecuencia y bot**).
 Ya está todo configurado; a partir de aquí, así se usa LazyHunt. Cada
 comando tiene nombre en español y en inglés; funcionan los dos.
 
+**Solo te llegan tarjetas de las ofertas que alcanzan tu umbral**
+(las que mandas tú con `/analyze` siempre la reciben). Las demás no
+mandan nada a Telegram: las cuentas de cada ronda quedan en el log del bot
+y las descartadas de los últimos 7 días se ven en `/panel`. Para cambiar el umbral,
+`/match 60` (o `/match backend 50` para una familia): `/match` solo te
+enseña el actual. Se aplica ya a las ofertas nuevas.
+
 **La tarjeta en Telegram** trae la puntuación de 0 a 100, el veredicto
 (*aplicar*, *aplicar con matices* o *descartar*), lo que cumples y lo que no,
 y estos botones:
@@ -314,7 +321,8 @@ te envía el PDF y, en los que creó LazyHunt, cambia la plantilla o los
 rehace con tus respuestas. `/configurar cvs` añade los que te saltaste.
 
 **El seguimiento.** `/estado` (o `/status`) lista tus 10 últimas ofertas y
-`/estado <id>` muestra una; `/sent <id>` anota una candidatura enviada,
+`/estado <id>` muestra una (si un muro la frenó, la línea acaba con 🧱 y el
+motivo); `/sent <id>` anota una candidatura enviada,
 `/outcome <id>` lo que pasó después y `/panel` te envía un panel HTML sin
 conexión. Antes de una entrevista, `/prep <id>` prepara una hoja y `/star`
 guarda tus historias STAR. `/help` lista todos los comandos y botones.

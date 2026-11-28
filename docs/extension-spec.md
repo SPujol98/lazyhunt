@@ -146,7 +146,7 @@ Array of auto searches:
   keep their position.
 - At most the newest 3000 ids per beacon are kept (the oldest are dropped).
 - An empty or missing list means "first scan" for that beacon (only counted in
-  the round summary; first scans are bridged like any other).
+  the round summary in the bot log; first scans are bridged like any other).
 - Cleared per beacon or entirely by the `clear-history` message; partly cleared
   once by the seen-state recovery (2.11).
 

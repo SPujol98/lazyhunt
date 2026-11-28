@@ -591,7 +591,8 @@ def round_summary_message(
     """Per-payload round summary (round-summary amendment; HTML-mode text).
 
     ONE compact recap after the paced queue finishes a payload's batch of new
-    jobs — ADDITIONAL to the individual cards, never a replacement. ``pending``
+    jobs. Never sent to Telegram (only-matches): the bridge flattens it into
+    one plain-text bot-log line. ``pending``
     covers failed analyses (retry-pending or exhausted, both ♻️ for the
     owner); ``discarded`` lists the below-gate offers capped at
     ``_ROUND_DISCARD_LINES`` entries, then one "… y N más" line.
@@ -1491,11 +1492,14 @@ def offer_status_line(
     families: FamilyRegistry = BUILTIN_REGISTRY,
     lang: Lang = LEGACY_LANG,
     analysis_score: int | None = None,
+    wall: str | None = None,
 ) -> str:
     """One /status line: id · estado · match · position; offers of
     a non-default family end with its label, e.g. ``[backend]``. ``match`` is
     the send-time score, else ``analysis_score`` (the stored analysis: judge
-    score in hybrid mode, keyword score otherwise), else "—"."""
+    score in hybrid mode, keyword score otherwise), else "—". ``wall`` (the
+    hard wall that kept a walled offer off Telegram) ends the line, so a
+    high score never shows without the reason it got no card."""
     match = row.match  # type: ignore[attr-defined]
     if match is None:
         match = analysis_score
@@ -1512,6 +1516,8 @@ def offer_status_line(
     )
     if also_on:
         line += t("notifier.also_on_status", lang) + ", ".join(also_on)
+    if wall:
+        line += t("notifier.status_wall", lang, reason=wall)
     return line
 
 

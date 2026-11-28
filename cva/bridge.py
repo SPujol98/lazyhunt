@@ -33,9 +33,11 @@ job from a portal that is not enabled makes the payload a 400 naming it.
 import asyncio
 import atexit
 import hmac
+import html
 import io
 import json
 import logging
+import re
 import sqlite3
 import threading
 from collections import Counter
@@ -212,6 +214,41 @@ class _RoundTally:
             self.closed_offers.append(ClosedOffer(title, company, url))
         else:  # failure: retry-pending or exhausted — both ♻️ for the owner
             self.pending += 1
+
+
+_LOG_LANG: Final[Lang] = "en"
+_TAG = re.compile(r"<[^>]+>")
+
+
+def _round_log_line(tally: _RoundTally) -> str:
+    """The round summary as ONE plain-text English log line (only-matches S2).
+
+    The same recap :func:`round_summary_message` renders, with its HTML
+    anchors stripped, entities unescaped and its lines joined by `` | ``.
+    """
+    walled_offers = [
+        w._replace(reason=display_reason(w.reason, _LOG_LANG))
+        if w.reason != _WALL
+        else w._replace(reason=t("bot.wall", _LOG_LANG))
+        for w in tally.walled_offers
+    ]
+    message = round_summary_message(
+        beacon=tally.beacon,
+        analyzed=tally.above + tally.gray + tally.below + tally.walled,
+        above=tally.above,
+        gray=tally.gray,
+        below=tally.below,
+        walled=tally.walled,
+        walled_offers=walled_offers,
+        closed=tally.closed,
+        closed_offers=tally.closed_offers,
+        pending=tally.pending,
+        discarded=tally.discarded,
+        duplicates=len(tally.duplicates),
+        duplicate_offers=tally.duplicates,
+        lang=_LOG_LANG,
+    )
+    return " | ".join(html.unescape(_TAG.sub("", line)) for line in message.split("\n"))
 
 
 # One paced-queue item (notification-pacing D1): offer row id, job id, the
@@ -1300,7 +1337,7 @@ class _Bridge:
         """Send one card from INSIDE the loop coroutine (auto-analysis path).
 
         ``parse_mode`` (match-calibration D4) is forwarded to ``send_message``
-        only when set, so every card other than the round summary stays a
+        only when set, so every card that does not ask for it stays a
         byte-identical call — the ``notify`` callable type
         (``Callable[[str, Any], Awaitable[SentMessage | None]]``) still holds for callers
         that never pass it.
@@ -1493,47 +1530,17 @@ class _Bridge:
             self._in_flight = None
 
     async def _settle_round(self, tally: _RoundTally) -> None:
-        """Countdown the batch; on the LAST item send the round summary.
+        """Countdown the batch; on the LAST item log the round summary.
 
-        Never delays or blocks an analysis: this runs after the item's
-        processing (and pacing delay) already happened. A failed send is
-        warn-logged — the summary must never kill the worker.
+        Telegram only gets the individual cards (only-matches): the round's
+        counts, walls, duplicates and discarded list go to the bot log as ONE
+        INFO line, in English plain text, so nothing is lost for diagnostics.
+        Runs after the item's processing (and pacing delay) already happened.
         """
         tally.remaining -= 1
         if tally.remaining > 0:
             return
-        analyzed = tally.above + tally.gray + tally.below + tally.walled
-        if analyzed == tally.walled and tally.pending == 0:
-            # Nothing scored and nothing retrying (all walled or closed): no noise.
-            return
-        walled_offers = [
-            w._replace(reason=display_reason(w.reason, tally.lang))
-            if w.reason != _WALL
-            else w._replace(reason=t("bot.wall", tally.lang))
-            for w in tally.walled_offers
-        ]
-        message = round_summary_message(
-            beacon=tally.beacon,
-            analyzed=analyzed,
-            above=tally.above,
-            gray=tally.gray,
-            below=tally.below,
-            walled=tally.walled,
-            walled_offers=walled_offers,
-            closed=tally.closed,
-            closed_offers=tally.closed_offers,
-            pending=tally.pending,
-            discarded=tally.discarded,
-            duplicates=len(tally.duplicates),
-            duplicate_offers=tally.duplicates,
-            lang=tally.lang,
-        )
-        try:
-            await self._notify_card(message, None, parse_mode="HTML")
-        except Exception:  # noqa: BLE001 — recap is best-effort, never fatal
-            _LOG.warning(
-                "bridge round summary failed to send (beacon %s)", tally.beacon
-            )
+        _LOG.info("%s", _round_log_line(tally))
 
     def _still_retry_pending(self, offer_id: int) -> bool:
         """True while the row still carries a pending ``next_analyze_at``."""

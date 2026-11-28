@@ -10,6 +10,7 @@ catalog is ``cva/i18n/bot.py``); code and comments are English.
 import asyncio
 import io
 import logging
+import re
 import sys
 import time
 import traceback
@@ -1050,6 +1051,60 @@ async def cv_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     )
 
 
+async def match_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """``/match`` (same name in every language): show the notify gate per
+    role family; ``/match <N>`` sets the global one (``config.local.toml``),
+    ``/match <family> <N>`` one family's (``preferences.toml``). New offers
+    use it at once; analysed offers are not re-evaluated."""
+    service = _service(context)
+    lang = _lang(context)
+    args = context.args or []
+    if not args:
+        await update.message.reply_text(_match_overview(service, lang))
+        return
+    if len(args) > 2:
+        await update.message.reply_text(
+            t("bot.usage", lang, usage="/match [family] <0-100>")
+        )
+        return
+    raw = args[-1]
+    if not re.fullmatch(r"\d{1,3}", raw):
+        await update.message.reply_text("⚠️ " + t("bot.match.bad_value", lang))
+        return
+    value = int(raw)
+    try:
+        if len(args) == 1:
+            config = context.bot_data.get(_CONFIG_PATH_KEY) or Path(LOCAL_TOML)
+            old = service.set_threshold(value, config)
+            reply = t("bot.match.set_global", lang, old=old, new=value)
+        else:
+            family, old = service.set_family_threshold(args[0], value)
+            reply = t(
+                "bot.match.set_family", lang, label=family.label, old=old, new=value
+            )
+    except ServiceError as exc:
+        await update.message.reply_text(_err(exc, lang))
+        return
+    await update.message.reply_text(reply)
+
+
+def _match_overview(service: JobService, lang: Lang) -> str:
+    gates = service.match_gates()
+    global_key = (
+        "bot.match.global_env" if service.threshold_from_env else "bot.match.global"
+    )
+    lines = [t("bot.match.head", lang)]
+    if (override := service.gate_override) is not None:
+        lines.append(t("bot.match.override_line", lang, value=override))
+    lines.append(t(global_key, lang, value=service.threshold))
+    lines += [
+        t(f"bot.match.family.{g.source}", lang, label=g.family.label, value=g.value)
+        for g in gates
+    ]
+    lines += ["", t("bot.match.hint", lang, family=gates[-1].family.id)]
+    return "\n".join(lines)
+
+
 async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     service = _service(context)
     lang = _lang(context)
@@ -1062,6 +1117,7 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                 families=_families(context),
                 lang=lang,
                 analysis_score=service.analysis_scores([offer_id]).get(offer_id),
+                wall=service.wall_reasons([offer_id]).get(offer_id),
             )
         )
         return
@@ -1072,10 +1128,16 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         return
     rows = service.recent_offers()
     families = _families(context)
-    scores = service.analysis_scores([row.id for row in rows])
+    ids = [row.id for row in rows]
+    scores = service.analysis_scores(ids)
+    walls = service.wall_reasons(ids)
     listing = "\n".join(
         offer_status_line(
-            row, families=families, lang=lang, analysis_score=scores.get(row.id)
+            row,
+            families=families,
+            lang=lang,
+            analysis_score=scores.get(row.id),
+            wall=walls.get(row.id),
         )
         for row in rows
     )
@@ -2418,6 +2480,7 @@ _COMMAND_HANDLERS: dict[
     "configurar": setup_command,
     "conectar": connect_command,
     "cvs": cvs_command,
+    "match": match_command,
 }
 
 

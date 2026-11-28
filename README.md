@@ -248,7 +248,7 @@ Everything is set up. From here on, this is how you use LazyHunt.
 **Tracking.**
 
 - Let rounds run in the background; review the cards that arrive.
-- `/status` (`/estado`) lists your last 10 offers; `/status 42` shows one. The match column is the score at send time, else the analysis score (the judge score in hybrid mode), and `—` only for offers not analysed yet.
+- `/status` (`/estado`) lists your last 10 offers; `/status 42` shows one. The match column is the score at send time, else the analysis score (the judge score in hybrid mode), and `—` only for offers not analysed yet. An offer stopped by a wall (a gate, the stack wall or a hard wall the AI judge found) got no card whatever its score, and its line ends with 🧱 and the reason.
 - When a company answers, use `/outcome <id>` to record progress. Interviews and rejections you record can become **calibration examples** (`/calibration`), so the score learns what actually works for you.
 - Before an interview, `/prep <id>` gives you a preparation sheet and `/star` keeps your STAR stories.
 - `/panel` sends an offline HTML dashboard of everything so far.
@@ -269,6 +269,7 @@ Send `/help` at any time for the full list with an example of each. The ones you
 | `/status [id]` | The last 10 offers, or one offer's status |
 | `/sent <id>` · `/outcome <id>` | Record an application and how it is going |
 | `/panel` | Offline HTML dashboard with metrics, charts and a filterable table |
+| `/match [family] [0-100]` | Show or change your match threshold (`/match 60`, `/match backend 50`) |
 | `/prep <id>` · `/star` | Interview preparation and your STAR story bank |
 | `/pause` · `/resume` | Pause or resume every automatic task |
 | `/setup [section]` | Guided profile setup, or only one part of it (`/setup salary`) |
@@ -291,6 +292,7 @@ Send `/help` at any time for the full list with an example of each. The ones you
 | | `/skip` | Skips the feedback note the bot asks for after an outcome. |
 | | `/export` | Excel file with only the applications you sent. |
 | | `/panel` | Offline HTML dashboard: metrics, charts, alerts, a filterable table and discarded offers. |
+| | `/match [family] [0-100]` | Without a value, the match threshold of each role family and where it comes from. `/match 60` sets the global one (saved as `threshold` in `config.local.toml`); `/match backend 50` sets one family's (saved in `<profile>/preferences.toml`). It applies to new offers at once; offers already analysed are not re-scored. While `notify_min_score` (or, for the global value, `CVA_THRESHOLD`) is set, that setting decides instead: `/match` shows it and changes nothing. Same name in English and Spanish. |
 | Beacons and searches | `/keywords [profile]` | The keywords seen in offers and how often, optionally filtered by profile. |
 | | `/beacons` | Every watched search ("beacon") with its status and last check. |
 | | `/searches` | Per watched search over 14 days: rounds, offers found, new ones and the last failure, zero-new first, to spot searches worth removing (counts accumulate from this version on). |
@@ -323,7 +325,7 @@ uv run lazyhunt judge-eval      # measure the judge against labelled offers (--d
 1. **Your tab, your pace.** On each round the extension opens your saved searches on the portals you enabled, in your own logged-in session, at low volume, and keeps the offers it has not delivered before.
 2. **A private hand-off.** New offers are sent to the bot over a bridge that listens on `127.0.0.1` only and rejects anything without the shared secret. With no secret set, no port is opened at all.
 3. **Judged against you, not against hype.** The bot stores each offer in a local SQLite database, extracts its requirements with your AI provider, runs deterministic gates (location, language, eligibility, and "walls": requirements you cannot back), and asks the AI judge for a 0–100 score and verdict against your claims.
-4. **A card in Telegram.** You get the score, the verdict, what matches and what does not, and buttons for what to do next.
+4. **A card in Telegram, only for a match.** Only offers that reach your threshold get a card (an offer you send yourself with `/analyze` always does). You get the score, the verdict, what matches and what does not, and buttons for what to do next.
 5. **Documents only from your facts.** CVs and letters are rendered locally from your own base CVs and letter. A claim that is not in your profile never appears in them.
 
 <details>
@@ -372,7 +374,10 @@ Settings are layered: code defaults, then `config.toml`, then `config.local.toml
 | `profile_dir` | unset | Directory with your claims, base CVs, voice and preferences |
 | `enabled_portals` | unset | Restrict which portals the bot accepts; unset lets the extension decide |
 | `match_mode` | `keyword` (`cli.py init` writes `hybrid`) | `hybrid`: the AI judge scores each offer and decides what reaches Telegram (recommended; `cli.py init` sets it on a new install). `keyword`: offline keyword scoring with no AI, a fallback that rarely reaches the threshold |
-| `threshold` | `65` | Minimum score for the top-choice badge |
+| `threshold` | `65` | Minimum score for a card in Telegram (the top-choice badge). Change it from the bot with `/match 60`; a role family can have its own (`/match backend 50`) |
+| `notify_gray_zone` | `0` | Advanced opt-in. Points below the threshold that still get a compact 🟡 near-miss card (for example `15` with a threshold of 65: scores 50–64). `0` sends nothing below the threshold |
+| `backend_gray_zone` | unset | Advanced opt-in. The same near-miss zone for backend offers; unset follows `notify_gray_zone` |
+| `round_summary` | `true` | After each round, one line with the round's counts (matches, below the threshold, walls, duplicates, discarded offers) in the bot log. It is never sent to Telegram |
 | `gmail_enabled` | `false` | Optional read-only Gmail sync ([docs/gmail.md](docs/gmail.md)) |
 | `paused` | `false` | Initial state of the kill switch until `/pause` or `/resume` is used |
 | `ui_language` | `auto` | Language of the Telegram bot, the CLI and the dashboard: `auto` (your system language: Spanish if it starts with `es`, English otherwise), or `en` / `es` to force one. CVs and letters follow each offer's language, not this setting |
@@ -531,7 +536,7 @@ Found a security problem? Please follow [SECURITY.md](SECURITY.md) instead of op
 
 ## Project status and limitations
 
-LazyHunt is an early release (`v2.0.0-beta.11`, a pre-release for testers; see the [changelog](CHANGELOG.md)) and was built first for one person's job search in Spain.
+LazyHunt is an early release (`v2.0.0-beta.12`, a pre-release for testers; see the [changelog](CHANGELOG.md)) and was built first for one person's job search in Spain.
 
 - Location rules ship for Catalonia and Spain; other regions need their own data.
 - Portal adapters depend on each site's page structure and can break when a site changes.
