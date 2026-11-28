@@ -256,6 +256,27 @@ class MatchGate(NamedTuple):
     source: GateSource
 
 
+# Re-analyse after /setup (reanalyse-after-setup S1): offers first seen in
+# the last this-many days are offered for re-scoring with the new profile.
+REANALYSE_WINDOW_DAYS: Final[int] = 14
+
+
+class ReanalysisResult(NamedTuple):
+    """What one re-analysis run did (the chat summary reads it).
+
+    ``new_matches``: offers that now reach their notify gate (not walled)
+    and did not before; each got its normal match card. ``stopped`` is set
+    when the run ended early: ``"paused"`` (``/pausa``) or ``"ai"`` (an AI
+    outage). ``failed``: offers whose re-analysis raised; they keep their
+    previous score."""
+
+    total: int
+    done: int
+    new_matches: int
+    failed: int = 0
+    stopped: Literal["paused", "ai"] | None = None
+
+
 class BridgeJobOutcome(NamedTuple):
     """Per-job auto-analysis result reported back to the bridge.
 
@@ -1066,6 +1087,8 @@ class JobService:
         self._match_mode = match_mode
         self._extraction_model = extraction_model
         self._judge_model = judge_model
+        # Re-analyse after /setup: one run at a time (claim_reanalysis).
+        self._reanalysis_running = False
 
     @classmethod
     def from_settings(
@@ -2437,6 +2460,170 @@ class JobService:
         await self._send_breakdown_card(notify, offer_id, result, url=offer.url_oferta)
         # Rescued offers leave the panel's discarded list (score/estado untouched).
         self._repo.add_event(offer_id, "note", note=RESCUED_NOTE)
+
+    # --- re-analyse after /setup (reanalyse-after-setup) ---------------------
+
+    def reanalysis_candidates(self) -> list[int]:
+        """Ids of the offers a profile change can re-score, oldest first.
+
+        First seen (``fecha_alta``, else ``fecha_update``) in the last
+        :data:`REANALYSE_WINDOW_DAYS` days, analysed (a stored analysis) and
+        still ``analizada``: the state an analysed offer keeps whatever its
+        score or wall. Every other state is left alone: sent or later, the
+        owner's discards, closed and duplicate offers (``descartada``), and
+        offers waiting for the analysis queue (retry-pending). Computed at
+        call time, so a button pressed days later uses the window of that day.
+        """
+        cutoff = self._now().date() - timedelta(days=REANALYSE_WINDOW_DAYS)
+        ids: list[int] = []
+        for offer in self._repo.all_offers():
+            if offer.estado != "analizada" or offer.next_analyze_at is not None:
+                continue
+            seen = _offer_date(offer.fecha_alta or offer.fecha_update)
+            if seen is None or seen < cutoff:
+                continue
+            if self._repo.latest_match(offer.id) is None:
+                continue
+            ids.append(offer.id)
+        return ids
+
+    @property
+    def reanalysis_running(self) -> bool:
+        """True while a re-analysis started by :meth:`claim_reanalysis` runs."""
+        return self._reanalysis_running
+
+    def claim_reanalysis(self) -> list[int] | None:
+        """Start a re-analysis: ``None`` when one is already running, else the
+        offers to re-score (recomputed now). Synchronous, so two presses can
+        never both claim it; an empty list claims nothing. A non-empty claim
+        is released by :meth:`reanalyse` when it ends."""
+        if self._reanalysis_running:
+            return None
+        ids = self.reanalysis_candidates()
+        if ids:
+            self._reanalysis_running = True
+        return ids
+
+    def reanalyse_release(self) -> None:
+        """Release a claim whose run never started (the caller failed first)."""
+        self._reanalysis_running = False
+
+    def _reaches_gate(self, offer_id: int, result: MatchResult) -> bool:
+        """The new-match card rule of the auto-analysis: at or above the notify
+        gate and not walled (no gray card, no walled card)."""
+        if result.walled_reason or self._judge_hard_wall(offer_id):
+            return False
+        profile_gate, gray_zone = self._gate_for(self._profile_of(offer_id))
+        gate = (
+            self._notify_min_score
+            if self._notify_min_score is not None
+            else profile_gate
+        )
+        return score_zone(result.score, gate, gray_zone) == "above"
+
+    def _had_card(self, offer_id: int) -> bool:
+        """Whether the offer already got its match card before this re-analysis:
+        a stored card, or its stored analysis reached the gate that applied
+        THEN (the analysis' own threshold, or ``notify_min_score``) unwalled.
+        Judged before :meth:`analyze` overwrites the stored analysis, and never
+        against a gate ``/setup`` has just changed."""
+        if self._repo.get_card(offer_id) is not None:
+            return True
+        match = self._repo.latest_match(offer_id)
+        if match is None:
+            return False
+        try:
+            before = MatchResult.model_validate_json(match.breakdown_json)
+        except ValidationError:
+            return False
+        if before.walled_reason or self._judge_hard_wall(offer_id):
+            return False
+        gate = (
+            self._notify_min_score
+            if self._notify_min_score is not None
+            else match.threshold
+        )
+        return match.score >= gate
+
+    def _still_reanalysable(self, offer_id: int) -> bool:
+        """Re-read just before re-scoring: still ``analizada`` and not waiting
+        in the analysis queue (the owner may have discarded, prepared or sent
+        it while the run waited)."""
+        try:
+            offer = self._repo.get_offer(offer_id)
+        except RepositoryError:
+            return False
+        return offer.estado == "analizada" and offer.next_analyze_at is None
+
+    async def reanalyse(
+        self,
+        offer_ids: Sequence[int],
+        notify: Callable[[str, Any], Awaitable[SentMessage | None]],
+        *,
+        pace_seconds: float = 0,
+        sleep_fn: Callable[[float], Awaitable[None]] | None = None,
+    ) -> ReanalysisResult:
+        """Re-score ``offer_ids`` with the current profile (after ``/setup``).
+
+        Each offer goes through :meth:`analyze` (the normal scoring path;
+        transient judge failures persist nothing), one at a time with
+        ``pace_seconds`` between them. An offer that now reaches its gate
+        (:meth:`_reaches_gate`) and never had a card (:meth:`_had_card`) gets
+        the normal match card (:meth:`_send_breakdown_card`); offers that drop
+        keep their state. Each offer is re-read first and skipped unless it is
+        still ``analizada`` and not queued (:meth:`_still_reanalysable`).
+        The run stops early when the analysis is paused (``/pausa``) or an AI
+        outage starts. Releases the claim of :meth:`claim_reanalysis`.
+        """
+        sleep = sleep_fn if sleep_fn is not None else asyncio.sleep
+        done = new_matches = failed = 0
+        stopped: Literal["paused", "ai"] | None = None
+        try:
+            for index, offer_id in enumerate(offer_ids):
+                if index > 0 and pace_seconds > 0:
+                    await sleep(pace_seconds)
+                if self.is_paused():
+                    stopped = "paused"
+                    break
+                if self.ai_outage() is not None:
+                    stopped = "ai"
+                    break
+                if not self._still_reanalysable(offer_id):
+                    continue  # the owner's state change wins: never reset it
+                had_card = self._had_card(offer_id)
+                try:
+                    result = await self.analyze(offer_id, defer_transient_judge=True)
+                except OfferClosedError:
+                    done += 1
+                    continue
+                except Exception as exc:  # noqa: BLE001 — one offer never aborts
+                    if self.note_ai_failure(exc) is not None:
+                        stopped = "ai"
+                        break
+                    _logger.warning(
+                        "re-analysis of offer #%s failed: %s: %s",
+                        offer_id,
+                        type(exc).__name__,
+                        exc,
+                    )
+                    failed += 1
+                    continue
+                done += 1
+                if not had_card and self._reaches_gate(offer_id, result):
+                    offer = self.offer(offer_id)
+                    await self._send_breakdown_card(
+                        notify, offer_id, result, url=offer.url_oferta
+                    )
+                    new_matches += 1
+        finally:
+            self._reanalysis_running = False
+        return ReanalysisResult(
+            total=len(offer_ids),
+            done=done,
+            new_matches=new_matches,
+            failed=failed,
+            stopped=stopped,
+        )
 
     async def _send_breakdown_card(
         self,
@@ -3981,6 +4168,18 @@ class JobService:
         """
         self._prefs_state = self._read_preferences()
         return self._prefs
+
+    def reload_claims(self) -> None:
+        """Re-read ``claims.json``, ``synonyms.json`` and the judge files (after
+        a ``/setup`` Confirm wrote them), so the next analysis judges with the
+        new profile without a restart. On any load error the previous ones stay
+        in place and the error propagates."""
+        db = load_claims(self._paths.claims)
+        syn = load_synonyms(self._paths.synonyms, db)
+        persona = load_judge_persona(self._paths.judge_dir)
+        if self._paths.profile_toml is not None:
+            require_identity_claim(self._identity, db)
+        self._db, self._syn, self._judge_persona = db, syn, persona
 
     @property
     def preferences(self) -> ProfilePrefs:

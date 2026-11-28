@@ -60,6 +60,7 @@ not deliverable.
 """
 
 import asyncio
+import hashlib
 import re
 import time
 import unicodedata
@@ -90,7 +91,7 @@ from cva.onboarding import cv_upload as U
 from cva.onboarding import starter
 from cva.onboarding.commit import Committed, ConfirmFailed, commit_all
 from cva.onboarding.prefill import current_answers
-from cva.onboarding.profile_gen import confirm_hook
+from cva.onboarding.profile_gen import GENERATED_FILES, confirm_hook
 from cva.profile_identity import ProfileError
 from cva.profile_paths import resolve_profile_paths
 from cva.setup_mode import describe_load_error, missing_profile_files
@@ -1699,6 +1700,53 @@ CONFIRM_REPLY_EXTRAS: list[Callable[[Env, Lang], ConfirmExtra | None]] = [
 ]
 
 
+# Re-analyse after /setup: the profile files the analysis reads (matcher and
+# judge: claims, synonyms, judge files; gates, families and stack wall:
+# preferences.toml; identity: profile.toml) and the base CVs. Their bytes
+# before and after Confirm tell whether anything the analysis uses changed.
+_ANALYSIS_FILES: Final[tuple[str, ...]] = (
+    "preferences.toml",
+    "profile.toml",
+    *GENERATED_FILES,
+)
+
+
+def _analysis_fingerprint(profile_dir: Path) -> dict[str, str]:
+    """sha256 of every file the analysis reads, by relative path."""
+    files = [profile_dir / rel for rel in _ANALYSIS_FILES]
+    try:
+        base = U.base_dir(profile_dir)
+        if base.is_dir():
+            files.extend(sorted(p for p in base.rglob("*") if p.is_file()))
+    except (OSError, ProfileError):
+        pass
+    digest: dict[str, str] = {}
+    for path in files:
+        try:
+            digest[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            continue
+    return digest
+
+
+async def _offer_reanalysis(message: Any, env: Env, lang: Lang) -> None:
+    """After a Confirm that changed the profile: offer to re-score the recent
+    analysed offers (none: no message). Full app only."""
+    from cva.notifier import (  # local: notifier pulls the matcher in
+        reanalyse_keyboard,
+        reanalyse_offer_message,
+    )
+    from cva.service import REANALYSE_WINDOW_DAYS
+
+    count = len(env.service.reanalysis_candidates())
+    if count == 0:
+        return
+    await message.reply_text(
+        reanalyse_offer_message(count, REANALYSE_WINDOW_DAYS, lang=lang),
+        reply_markup=reanalyse_keyboard(count, lang=lang),
+    )
+
+
 async def _confirm(
     query: Any, user_data: dict[Any, Any], state: State, env: Env
 ) -> None:
@@ -1711,6 +1759,7 @@ async def _confirm(
     slots = _cv_slots(state)  # before the new preferences.toml replaces the old
     no_cv = [_slot_name(s) for s in _cv_missing(state, slots)]
     cv = _cv(state)
+    before = _analysis_fingerprint(profile_dir)
     _refresh_created(state, profile_dir, slots)
     try:
         committed = _commit_all(
@@ -1770,12 +1819,19 @@ async def _confirm(
                 lines.append(t("onboarding.saved_language", lang))
         if env.set_lang is not None:
             env.set_lang(lang)
+    changed = _analysis_fingerprint(profile_dir) != before
     if env.service is not None:
         try:
             env.service.reload_preferences()
         except ProfileError as exc:
             error = describe_load_error(profile_dir, exc)
             lines.append(t("onboarding.reload_failed", lang, error=error))
+        if changed:
+            try:
+                env.service.reload_claims()
+            except Exception as exc:  # noqa: BLE001 — the reply says what failed
+                error = describe_load_error(profile_dir, exc)
+                lines.append(t("onboarding.reload_failed", lang, error=error))
     missing = missing_profile_files(profile_dir)
     if missing:
         lines.append(t("onboarding.missing", lang, missing=", ".join(missing)))
@@ -1798,3 +1854,5 @@ async def _confirm(
         await query.message.reply_text("\n\n".join(lines))
     else:
         await query.message.reply_text("\n\n".join(lines), reply_markup=markup)
+    if changed and env.service is not None:
+        await _offer_reanalysis(query.message, env, lang)

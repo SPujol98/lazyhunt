@@ -254,7 +254,7 @@ Everything is set up. From here on, this is how you use LazyHunt.
 - `/panel` sends an offline HTML dashboard of everything so far.
 - Going on holiday? `/pause` stops scans, automatic analysis and Gmail; `/resume` resumes. The extension popup has the same **Pause** button.
 
-**Change your profile** with `/setup <section>` (for example `/setup salary`), which re-asks only that part prefilled with your current answers, or in the extension's **Options › Profile** tab. For advanced, hand-written profiles (projects, cover-letter base, voice sample, role families), see [profiles/README.md](profiles/README.md). Don't let your coding assistant fill in your profile: use `/setup`.
+**Change your profile** with `/setup <section>` (for example `/setup salary`), which re-asks only that part prefilled with your current answers, or in the extension's **Options › Profile** tab. When a `/setup` Confirm changes something the analysis uses (skills, positions, level, location, salary, languages, base CVs), the bot asks *Your profile changed. Re-analyse the N offers from the last 14 days with it?*: **🔄 Re-analyse N** re-scores those analysed offers in the background, paced like normal analysis (not while paused), and ends with *Done: K now reach your threshold*; each offer that now reaches your threshold arrives as a normal match card, and the rest keep their state. **Not now** changes nothing. For a bulk re-score from the terminal, `uv run lazyhunt rejudge` stays available. For advanced, hand-written profiles (projects, cover-letter base, voice sample, role families), see [profiles/README.md](profiles/README.md). Don't let your coding assistant fill in your profile: use `/setup`.
 
 Every command is in [Telegram commands](#telegram-commands) below, and `/help` lists them in the bot.
 
@@ -301,7 +301,7 @@ Send `/help` at any time for the full list with an example of each. The ones you
 | | `/prep <id>` | Pick a stage (HR, technical, final) and get an HTML sheet with topics, gaps, STAR stories, salary and questions. |
 | Other | `/pause` | Stops everything automatic; `/analyze` keeps working. |
 | | `/resume` | Turns back on what was paused. |
-| | `/setup [section]` | Guided setup of your profile, or only one section of it, prefilled with your current answers: [docs/onboarding.md](docs/onboarding.md). |
+| | `/setup [section]` | Guided setup of your profile, or only one section of it, prefilled with your current answers: [docs/onboarding.md](docs/onboarding.md). After a change it offers **🔄 Re-analyse N** / **Not now** for the offers of the last 14 days. |
 | | `/help` (or `/start`) | Commands and buttons. |
 
 Seven commands have a Spanish name that also works and is shown when `ui_language = "es"`: `/status` is `/estado`, `/rescue` is `/rescatar`, `/calibration` is `/calibracion`, `/pause` is `/pausa`, `/resume` is `/reanudar`, `/basecover` is `/cartabase` and `/setup` is `/configurar`. Card buttons follow the same language (for example **Generate CV** or **Generar CV**). `/help` explains every one of them.
@@ -536,7 +536,7 @@ Found a security problem? Please follow [SECURITY.md](SECURITY.md) instead of op
 
 ## Project status and limitations
 
-LazyHunt is an early release (`v2.0.0-beta.12`, a pre-release for testers; see the [changelog](CHANGELOG.md)) and was built first for one person's job search in Spain.
+LazyHunt is an early release (`v2.0.0-beta.13`, a pre-release for testers; see the [changelog](CHANGELOG.md)) and was built first for one person's job search in Spain.
 
 - Location rules ship for Catalonia and Spain; other regions need their own data.
 - Portal adapters depend on each site's page structure and can break when a site changes.

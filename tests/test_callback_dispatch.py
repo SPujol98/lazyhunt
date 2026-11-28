@@ -67,6 +67,7 @@ EXPECTED: dict[str, str] = {
     BEACON_RESUME: "_cb_beacon",
     BEACON_DISABLE: "_cb_beacon",
     "aio": "_cb_ai_outage",
+    "rea": "_cb_reanalyse",
 }
 
 

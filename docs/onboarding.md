@@ -172,6 +172,38 @@ asks the browser for permission to that one site), then **Options › Searches
 › Suggest from my profile**, and tick in each search the portals it runs on.
 A `/setup <section>` reply has no next step.
 
+### Re-analysing recent offers
+
+When a Confirm (the whole questionnaire or `/setup <section>`) changes a file
+the analysis reads (`preferences.toml`, `profile.toml`, `claims.json`,
+`synonyms.json`, the judge files or the base CVs; `onboarding_answers.json`
+alone does not count), the bot reloads the claims and judge files at once and
+sends one more message: *Your profile changed. Re-analyse the N offers from
+the last 14 days with it?* with **🔄 Re-analyse N** and **Not now**.
+
+- N counts the offers first seen in the last 14 days that were analysed and
+  are still *analizada* (whatever their score or wall). Sent and later
+  offers, the ones you discarded, closed or duplicate offers and offers still
+  waiting in the analysis queue are left alone. With N = 0 there is no
+  message.
+- **🔄 Re-analyse N** recomputes the list when you press it (an old button,
+  even after a restart, uses that day's window), says *Re-analysing N
+  offers…* and re-scores them one by one in the background through the
+  normal analysis, paced like it (`analyze_delay_seconds`). It ends with
+  *Done: K now reach your threshold*. Each offer that now reaches your
+  threshold, and never had its match card, arrives as a normal match card
+  (same rules as new offers: no gray cards, no walled ones). Offers that drop
+  keep their state; nothing is deleted. An offer you discard, prepare or send
+  while the run waits is skipped, so its state is never reset.
+- While analysis is paused (`/pause`, or the AI pause after a login or usage
+  problem) the button refuses and says so; press it again after resuming. A
+  pause during the run stops it before the next offer. A second press while
+  it runs answers that it is already running.
+- **Not now** only removes the buttons.
+
+`uv run lazyhunt rejudge` stays the bulk, terminal way to re-judge the whole
+backlog.
+
 ## Suggested searches
 
 **Suggest from my profile** (extension **Options › Searches**) asks the bot

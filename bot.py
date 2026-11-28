@@ -102,6 +102,7 @@ from cva.notifier import (
     OE,
     OUT,
     PREP,
+    REANALYSE,
     SAL,
     SentMessage,
     ai_back_message,
@@ -217,6 +218,11 @@ _CLAIM_CODE_KEY = "claim_code"
 _CLAIMED_KEY = "claimed_owner"
 _CLAIM_REPLAY_KEY = "claim_replay"
 _CLAIM_NEEDS_SETUP_KEY = "claim_needs_setup"
+# Re-analyse after /setup: the running background task (kept referenced so it
+# is never garbage-collected mid-run) and the pacing between offers
+# (Settings.analyze_delay_seconds, set by build_app).
+_REANALYSE_TASK_KEY = "reanalyse_task"
+_REANALYSE_PACE_KEY = "reanalyse_pace_seconds"
 
 
 def is_owner(user_id: int | None, owner_id: int) -> bool:
@@ -1978,6 +1984,74 @@ async def _cb_ai_outage(press: _Press, parts: list[str]) -> bool:
     return True
 
 
+async def _run_reanalysis(
+    service: JobService, message: Any, offer_ids: list[int], pace: float, ui: Lang
+) -> None:
+    """The background re-analysis: match cards as they come, one summary."""
+
+    async def notify(text: str, keyboard: Any) -> SentMessage:
+        sent = await message.reply_text(text, reply_markup=keyboard)
+        return SentMessage(sent.chat_id, sent.message_id)
+
+    try:
+        result = await service.reanalyse(offer_ids, notify, pace_seconds=pace)
+        lines = [t("bot.reanalyse.done", ui, k=result.new_matches)]
+        if result.failed:
+            lines.append(t("bot.reanalyse.failed", ui, n=result.failed))
+        if result.stopped is not None:
+            lines.append(
+                t(
+                    f"bot.reanalyse.stopped_{result.stopped}",
+                    ui,
+                    done=result.done,
+                    total=result.total,
+                    resume=command_name("reanudar", ui),
+                )
+            )
+        await message.reply_text("\n".join(lines))
+    except Exception:  # noqa: BLE001 — a background task must log, not vanish
+        _LOG.exception("re-analysis after /setup failed")
+
+
+async def _cb_reanalyse(press: _Press, parts: list[str]) -> bool:
+    """``[🔄 Re-analyse N]`` after a ``/setup`` that changed the profile:
+    re-score the recent analysed offers in the background (recomputed now);
+    ``[Not now]`` only removes the buttons."""
+    if parts not in (["go"], ["no"]):
+        return False
+    service, query, ui = press.service, press.query, press.ui
+    if parts == ["no"]:
+        await query.edit_message_reply_markup(reply_markup=None)
+        return True
+    if service.reanalysis_running:
+        await query.message.reply_text(t("bot.reanalyse.running", ui))
+        return True
+    if service.is_paused() or service.ai_outage() is not None:
+        await query.message.reply_text(
+            t("bot.reanalyse.paused", ui, resume=command_name("reanudar", ui))
+        )
+        return True
+    offer_ids = service.claim_reanalysis()
+    if offer_ids is None:
+        await query.message.reply_text(t("bot.reanalyse.running", ui))
+        return True
+    if not offer_ids:
+        await query.message.reply_text(t("bot.reanalyse.none", ui))
+        return True
+    pace = float(press.context.bot_data.get(_REANALYSE_PACE_KEY, 0))
+    try:
+        await query.edit_message_reply_markup(reply_markup=None)
+        await query.message.reply_text(t("bot.reanalyse.start", ui, n=len(offer_ids)))
+    except BaseException:
+        service.reanalyse_release()
+        raise
+    press.context.bot_data[_REANALYSE_TASK_KEY] = asyncio.create_task(
+        _run_reanalysis(service, query.message, offer_ids, pace, ui),
+        name="cva-reanalyse",
+    )
+    return True
+
+
 # Every inline-button prefix (the first ``:`` field of the callback data, see
 # cva/notifier.py) and its handler. Payloads are a contract: cards stay in the
 # chat for weeks, so a prefix is never renamed or reused.
@@ -2007,6 +2081,7 @@ CALLBACK_HANDLERS: dict[str, _CallbackHandler] = {
     CV_TAILOR: _cb_tailor,
     CV_TAILOR_ACTION: _cb_tailor_action,
     AI_OUTAGE: _cb_ai_outage,
+    REANALYSE: _cb_reanalyse,
 }
 
 
@@ -2494,6 +2569,7 @@ def build_app(settings: Settings, service: JobService) -> Application:
     app.bot_data[_LANG_KEY] = settings.ui_language
     app.bot_data[_PROFILE_DIR_KEY] = settings.profile_dir
     app.bot_data[_CONFIG_PATH_KEY] = Path(LOCAL_TOML)
+    app.bot_data[_REANALYSE_PACE_KEY] = settings.analyze_delay_seconds
     app.bot_data[_LETTER_BASE_KEY] = resolve_profile_paths(
         settings.profile_dir
     ).letter_base

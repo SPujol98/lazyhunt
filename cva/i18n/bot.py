@@ -316,6 +316,30 @@ EN: Final[dict[str, str]] = {
     "bot.salary.city.barcelona": "Barcelona",
     "bot.salary.city.madrid": "Madrid",
     "bot.salary.city.spain_remote": "Spain (remote)",
+    # --- re-analyse after /setup ----------------------------------------------------
+    "bot.reanalyse.offer": (
+        "Your profile changed. Re-analyse the {n} offers from the last {days} "
+        "days with it?"
+    ),
+    "bot.reanalyse.btn.go": "🔄 Re-analyse {n}",
+    "bot.reanalyse.btn.no": "Not now",
+    "bot.reanalyse.start": "Re-analysing {n} offers…",
+    "bot.reanalyse.done": "Done: {k} now reach your threshold",
+    "bot.reanalyse.failed": "{n} could not be re-analysed and keep their score.",
+    "bot.reanalyse.stopped_paused": (
+        "Stopped after {done} of {total}: analysis is paused. Resume it with "
+        "{resume} and press the button again."
+    ),
+    "bot.reanalyse.stopped_ai": (
+        "Stopped after {done} of {total}: the AI is not answering. Press the "
+        "button again once it is back."
+    ),
+    "bot.reanalyse.running": "A re-analysis is already running.",
+    "bot.reanalyse.paused": (
+        "Analysis is paused right now. Resume it with {resume} and press the "
+        "button again."
+    ),
+    "bot.reanalyse.none": "No recent analysed offers to re-analyse.",
     # --- cli.py rejudge -------------------------------------------------------------
     "bot.rejudge.title": "# Backlog rejudge",
     "bot.rejudge.summary": (
@@ -647,6 +671,29 @@ ES: Final[dict[str, str]] = {
     "bot.salary.city.barcelona": "Barcelona",
     "bot.salary.city.madrid": "Madrid",
     "bot.salary.city.spain_remote": "España remoto",
+    # --- reanalizar tras /setup -----------------------------------------------------
+    "bot.reanalyse.offer": (
+        "Tu perfil ha cambiado. ¿Vuelvo a analizar con él las {n} ofertas de los "
+        "últimos {days} días?"
+    ),
+    "bot.reanalyse.btn.go": "🔄 Reanalizar {n}",
+    "bot.reanalyse.btn.no": "Ahora no",
+    "bot.reanalyse.start": "Reanalizando {n} ofertas…",
+    "bot.reanalyse.done": "Hecho: {k} alcanzan ahora tu umbral",
+    "bot.reanalyse.failed": "{n} no se han podido reanalizar y mantienen su nota.",
+    "bot.reanalyse.stopped_paused": (
+        "Parado tras {done} de {total}: el análisis está en pausa. Reanúdalo con "
+        "{resume} y vuelve a pulsar el botón."
+    ),
+    "bot.reanalyse.stopped_ai": (
+        "Parado tras {done} de {total}: la IA no responde. Vuelve a pulsar el "
+        "botón cuando vuelva."
+    ),
+    "bot.reanalyse.running": "Ya hay un reanálisis en marcha.",
+    "bot.reanalyse.paused": (
+        "El análisis está en pausa. Reanúdalo con {resume} y vuelve a pulsar el botón."
+    ),
+    "bot.reanalyse.none": "No hay ofertas recientes analizadas que reanalizar.",
     # --- cli.py rejudge -------------------------------------------------------------
     "bot.rejudge.title": "# Rejudge del backlog",
     "bot.rejudge.summary": (

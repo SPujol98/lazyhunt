@@ -136,6 +136,13 @@ the adapter's `detailArgs`.
 | Adzuna | `www.adzuna.es` | in-tab reader only, never fetched by the bot (Cloudflare) | cards + search URL verified on a real page (10 cards); empty copy and detail unverified; aggregator, not suggested by default |
 | foorilla (**experimental**) | `foorilla.com` | tab, inline-only, never fetched by the bot (offer panel is filled by htmx) | cards + detail panel verified on a real saved fragment/page; search param and empty copy unverified; global feed, not suggested by default |
 
+LinkedIn offers are read server-side from the guest `jobPosting` page. Besides
+the description, the bot keeps the job criteria LinkedIn shows there (seniority
+level, employment type, job function, industries), the location and the
+posting age, appended to the offer text as short labelled lines
+(`Seniority level: Mid-Senior level`, `Posted 2 weeks ago`). Nothing extra is
+fetched: they come from the same page.
+
 ## Indeed (verified against a real saved page)
 
 - Search URL: `/jobs?q=<kw>&l=<place>&fromage=7&radius=25`. Barcelona maps to

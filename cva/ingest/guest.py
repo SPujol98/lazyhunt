@@ -11,7 +11,12 @@ title/company/description conservatively:
 - company: ``<span>/<a>`` whose class list contains ``topcard__flavor`` or
   ``top-card-layout__second-subtitle``;
 - description: ``<div>`` whose class list contains
-  ``show-more-less-html__markup``.
+  ``show-more-less-html__markup``;
+- details appended to the description as labelled lines: the job criteria
+  (``description__job-criteria-subheader`` / ``description__job-criteria-text``
+  pairs: seniority level, employment type, job function, industries), the
+  location (``topcard__flavor--bullet``) and the posting age
+  (``posted-time-ago__text``). Absent details leave the text unchanged.
 
 Extraction uses a stdlib ``html.parser.HTMLParser`` subclass with explicit
 depth tracking (live-body evidence, 2026-09): the previous single-pass regex
@@ -74,6 +79,13 @@ _COMPANY_PROBES: tuple[tuple[str, str], ...] = (
 _DESCRIPTION_PROBES: tuple[tuple[str, str], ...] = (
     ("div", "show-more-less-html__markup"),
 )
+# Job criteria list (seniority level, employment type, job function,
+# industries): one subheader + one value per ``description__job-criteria-item``.
+_CRITERIA_LABEL_PROBE: tuple[str, str] = ("h3", "description__job-criteria-subheader")
+_CRITERIA_VALUE_PROBE: tuple[str, str] = ("span", "description__job-criteria-text")
+_LOCATION_PROBES: tuple[tuple[str, str], ...] = (("span", "topcard__flavor--bullet"),)
+_POSTED_PROBES: tuple[tuple[str, str], ...] = (("span", "posted-time-ago__text"),)
+_POSTED_PREFIX_RE = re.compile(r"^(?:re)?posted\b", re.IGNORECASE)
 
 
 class FetchedOffer(BaseModel):
@@ -180,11 +192,41 @@ def parse_fragment(body: str) -> JobPostingData | None:
     description = _scrape(body, _DESCRIPTION_PROBES)
     if description is None:
         return None
+    details = _fragment_details(body)
+    if details:
+        description = f"{description}\n\n" + "\n".join(details)
     return JobPostingData(
         title=_scrape(body, _TITLE_PROBES),
         company=_scrape(body, _COMPANY_PROBES),
         text=description,
     )
+
+
+def _fragment_details(body: str) -> list[str]:
+    """Labelled lines for the job criteria, location and posting age.
+
+    Reuses the already-fetched fragment (no extra request). The criteria
+    subheaders and values pair by position; when their counts differ the
+    pairing is unsafe and the criteria are left out. Empty values are skipped.
+    The posting age keeps the ``Posted 2 weeks ago`` shape the date extractor
+    (``cva.ingest.dates``) reads.
+    """
+    lines: list[str] = []
+    labels = _captures(body, *_CRITERIA_LABEL_PROBE)
+    values = _captures(body, *_CRITERIA_VALUE_PROBE)
+    if len(labels) == len(values):
+        lines.extend(
+            f"{label}: {value}"
+            for label, value in zip(labels, values)
+            if label and value
+        )
+    location = _scrape(body, _LOCATION_PROBES)
+    if location:
+        lines.append(f"Location: {location}")
+    posted = _scrape(body, _POSTED_PROBES)
+    if posted:
+        lines.append(posted if _POSTED_PREFIX_RE.match(posted) else f"Posted {posted}")
+    return lines
 
 
 def _fragment_hidden(body: str) -> tuple[str, ...]:
@@ -312,6 +354,14 @@ class _TokenTextExtractor(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._depth:
             self._chunks.append(data)
+
+
+def _captures(body: str, tag: str, class_token: str) -> list[str]:
+    """Every ``<tag class~=class_token>`` text, stripped, in document order."""
+    parser = _TokenTextExtractor(tag, class_token)
+    parser.feed(body)
+    parser.close()
+    return [strip_html(raw) for raw in parser.captures]
 
 
 def _scrape(body: str, probes: tuple[tuple[str, str], ...]) -> str | None:

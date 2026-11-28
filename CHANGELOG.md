@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [2.0.0-beta.13] - 2026-11-29
+
+Thirteenth pre-release for testers: richer LinkedIn offers, and re-analysis after you change your profile.
+
+### Added
+
+- After you change your profile with `/setup`, the bot offers to re-analyse the last 14 days of offers with it; offers that now fit you arrive as normal match cards.
+
+### Changed
+
+- LinkedIn offers now include the job criteria LinkedIn shows (seniority, employment type, function, industry) and the posting date, so the match score sees them.
+
+### Fixed
+
+- Profile changes made with `/setup` (claims, synonyms, judge files) now take effect at once; before, the running bot kept the old ones until a restart.
+
 ## [2.0.0-beta.12] - 2026-11-29
 
 Twelfth pre-release for testers: Telegram only shows what fits you, and `/match` changes the bar.
@@ -296,7 +312,8 @@ First public release.
 - Optional read-only Gmail status proposals for application replies.
 - `cli.py init` interactive setup wizard.
 
-[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.12...HEAD
+[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.13...HEAD
+[2.0.0-beta.13]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.12...v2.0.0-beta.13
 [2.0.0-beta.12]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.11...v2.0.0-beta.12
 [2.0.0-beta.11]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.10...v2.0.0-beta.11
 [2.0.0-beta.10]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.9...v2.0.0-beta.10

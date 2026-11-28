@@ -1457,6 +1457,37 @@ def ai_outage_keyboard(*, lang: Lang = LEGACY_LANG) -> InlineKeyboardMarkup:
     )
 
 
+# Re-analyse after /setup (reanalyse-after-setup): ``rea:go`` / ``rea:no``.
+REANALYSE: Final[str] = "rea"
+
+
+def reanalyse_offer_message(count: int, days: int, *, lang: Lang = LEGACY_LANG) -> str:
+    """After a profile change: offer to re-score the recent analysed offers."""
+    return t("bot.reanalyse.offer", lang, n=count, days=days)
+
+
+def reanalyse_keyboard(count: int, *, lang: Lang = LEGACY_LANG) -> InlineKeyboardMarkup:
+    """``[🔄 Re-analyse N] [Not now]`` under :func:`reanalyse_offer_message`.
+
+    Stateless payloads: the offers and their count are recomputed when the
+    button is pressed (a button pressed days later, or after a restart, uses
+    the window of that day)."""
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(
+                    t("bot.reanalyse.btn.go", lang, n=count),
+                    callback_data=f"{REANALYSE}:go",
+                ),
+                InlineKeyboardButton(
+                    t("bot.reanalyse.btn.no", lang),
+                    callback_data=f"{REANALYSE}:no",
+                ),
+            ]
+        ]
+    )
+
+
 def ai_back_message(count: int, *, lang: Lang = LEGACY_LANG) -> str:
     """Recovery note: the AI answers again and the backlog is re-driven."""
     return t("notifier.ai.back", lang, count=count)

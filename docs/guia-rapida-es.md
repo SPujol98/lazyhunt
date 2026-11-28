@@ -349,6 +349,16 @@ bot**, cambiar lo que quieras y pulsar **Guardar** en cada parte. Los datos de
 contacto y los CV solo se cambian con `/configurar <sección>`; los portales,
 en **Opciones › Portales** y en cada búsqueda.
 
+Si al confirmar `/configurar` cambia algo que usa el análisis (habilidades,
+puestos, nivel, ubicación, salario, idiomas o CV base), el bot pregunta *Tu
+perfil ha cambiado. ¿Vuelvo a analizar con él las N ofertas de los últimos 14
+días?* **🔄 Reanalizar N** vuelve a puntuar esas ofertas analizadas en segundo
+plano, al ritmo del análisis normal (no mientras está en pausa), y termina con
+*Hecho: K alcanzan ahora tu umbral*; cada oferta que ahora llega a tu umbral
+te llega como una tarjeta normal y el resto se queda como estaba. **Ahora no**
+no cambia nada. Para reanalizar en bloque desde la terminal sigue estando
+`uv run lazyhunt rejudge`.
+
 No dejes que tu asistente de programación rellene tu perfil: usa
 `/configurar`.
 
