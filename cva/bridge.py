@@ -65,6 +65,7 @@ from cva.notifier import (
     SentMessage,
     WalledOffer,
     canonical_job_url,
+    fit_card,
     keyboard_from_json,
     new_job_keyboard,
     new_job_message,
@@ -552,6 +553,8 @@ def _update_also_on(
             parse_mode=card.parse_mode,
             lang=lang,
         )
+        if card.parse_mode is None:
+            text = fit_card(text, lang=lang)
         if text == card.text:
             return
         editor(

@@ -3,7 +3,7 @@
 Esta guía te lleva desde cero hasta la primera oferta puntuada en Telegram.
 Es un resumen del [README](../README.md) y de la
 [guía de instalación](getting-started.md) (en inglés), pensado para quien
-prueba la beta. Calcula unos 20 minutos.
+lo instala por primera vez. Calcula unos 20 minutos.
 
 Sigue los pasos en orden: primero lo dejas todo configurado (instalación, bot
 de Telegram, asistente, arrancar el bot, `/configurar`, extensión y primera
@@ -14,15 +14,15 @@ oferta) y al final, en [El día a día](#10-el-día-a-día), cómo se usa.
 > `/configurar`. Si instalas LazyHunt con Claude Code, Codex u otro agente,
 > este lee `AGENTS.md`, que le indica dejar `profiles/` en manos del bot.
 
-## 1. Qué es y qué esperar de una beta
+## 1. Qué es y cómo avisar de un fallo
 
 LazyHunt es un asistente de búsqueda de empleo que se ejecuta en tu ordenador:
 una extensión del navegador vigila los portales que elijas, un bot de Python
 puntúa cada oferta nueva contra tu perfil y te lo cuenta todo por Telegram.
 Nunca se inventa experiencia que no tienes.
 
-`v2.0.0-beta.1` es una versión de prueba: habrá fallos y textos mejorables.
-Si encuentras uno, abre un issue en
+LazyHunt lo mantiene una sola persona, así que es posible que encuentres
+fallos o textos mejorables. Si encuentras uno, abre un issue en
 [GitHub Issues](https://github.com/SPujol98/lazyhunt/issues/new/choose) con la
 plantilla que corresponda (fallo o propuesta). Un buen reporte incluye:
 

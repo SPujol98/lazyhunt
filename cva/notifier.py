@@ -30,6 +30,7 @@ stored values (estados, statuses) stay data; only their display is translated.
 
 import html
 import json
+import re
 from collections.abc import Sequence
 from contextlib import suppress
 from datetime import date, datetime
@@ -319,6 +320,65 @@ def with_apply_warnings(
     if len(lines) == 1:
         return text
     return f"{text}\n\n" + "\n".join(lines)
+
+
+# A keyword-detail line of a card: "✓ Python (must-have) — «quote»".
+_KEYWORD_LINE: Final = re.compile(r"^[✓~✗] .* — «")
+
+
+def _keyword_more_pattern() -> "re.Pattern[str]":
+    """The "… and N more requirements" line in any UI language."""
+    alternatives = [
+        re.escape(CATALOGS[code]["notifier.keyword_more"]).replace(
+            re.escape("{n}"), r"(\d+)"
+        )
+        for code in LANGS
+    ]
+    return re.compile("^(?:" + "|".join(alternatives) + ")$")
+
+
+_KEYWORD_MORE: Final = _keyword_more_pattern()
+
+
+def telegram_length(text: str) -> int:
+    """Length as Telegram counts it: UTF-16 code units (an emoji counts 2)."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def fit_card(text: str, *, lang: Lang = LEGACY_LANG) -> str:
+    """``text`` within Telegram's 4096 limit (unchanged when it already fits).
+
+    Keyword-detail lines are dropped from the end first, replaced by one
+    "… and N more requirements" line (an earlier such line is counted in, so
+    re-fitting an edited card never stacks two); header, URL, judge verdict,
+    warnings and the final also-on line stay. If that is not enough, the text
+    is cut and ends with "…".
+    """
+    if telegram_length(text) <= _TELEGRAM_LIMIT:
+        return text
+    lines = text.split("\n")
+    already = 0
+    for i, line in enumerate(lines):
+        if (found := _KEYWORD_MORE.match(line)) is not None:
+            already = int(next(g for g in found.groups() if g is not None))
+            del lines[i]
+            break
+    keyword = [i for i, line in enumerate(lines) if _KEYWORD_LINE.match(line)]
+    for dropped in range(1, len(keyword) + 1):
+        cut = keyword[len(keyword) - dropped :]
+        more = t("notifier.keyword_more", lang, n=already + dropped)
+        kept = [line for i, line in enumerate(lines) if i not in cut]
+        candidate = "\n".join([*kept[: cut[0]], more, *kept[cut[0] :]])
+        if telegram_length(candidate) <= _TELEGRAM_LIMIT:
+            return candidate
+    out: list[str] = []
+    size = 0
+    for char in text:
+        size += telegram_length(char)
+        if size > _TELEGRAM_LIMIT - 1:
+            break
+        out.append(char)
+    return "".join(out) + "…"
 
 
 def with_salary_line(text: str, line: str) -> str:

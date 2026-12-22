@@ -178,6 +178,7 @@ from cva.notifier import (
     date_card_lines,
     deadline_alert_batch,
     easy_apply_line,
+    fit_card,
     judge_breakdown_message,
     keyboard_to_json,
     new_job_keyboard,
@@ -1057,6 +1058,9 @@ class JobService:
         # ``_tracker_gen`` counts inline refreshes so a catch-up that raced a
         # mutation can tell its snapshot may be stale.
         self._tracker_dirty = False
+        # A write that actually failed (not just one waiting for the debounce
+        # timer): only then is the next success logged as a recovery.
+        self._tracker_failed = False
         self._salary_locks: dict[int, asyncio.Lock] = {}
         self._letter_gen: dict[int, int] = {}
         # Cover letters: one generation per offer at a time, and the last
@@ -2063,11 +2067,13 @@ class JobService:
             self._mark_tracker_clean()
         else:
             self._tracker_dirty = True
+            self._tracker_failed = True
 
     def _mark_tracker_clean(self) -> None:
-        if self._tracker_dirty:
+        if self._tracker_failed:
             _logger.info("tracker xlsx refresh recovered after an earlier failure")
         self._tracker_dirty = False
+        self._tracker_failed = False
 
     @property
     def tracker_dirty(self) -> bool:
@@ -2157,11 +2163,13 @@ class JobService:
             _logger.warning(
                 "tracker xlsx retry skipped (%s: %s)", type(exc).__name__, exc
             )
+            self._tracker_failed = True
             return False
         ok = await asyncio.to_thread(
             self._write_tracker_snapshot, offers, generation, attempts
         )
         if not ok:
+            self._tracker_failed = True
             return False
         if self._tracker_gen != generation:
             self._tracker_dirty = True  # raced a mutation: rewrite again
@@ -2688,6 +2696,7 @@ class JobService:
             text = with_also_on(text, self.also_on(offer_id), lang=self._lang)
         except Exception as exc:  # noqa: BLE001 — the card goes out regardless
             _logger.warning("also-on lookup failed for offer #%s: %s", offer_id, exc)
+        text = fit_card(text, lang=self._lang)
         sent = await notify(text, keyboard)
         if sent is None:
             return

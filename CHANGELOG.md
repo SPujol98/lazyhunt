@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-22
+
+First stable release of v2: everything in the 13 pre-releases since 0.5.0 (guided setup in Telegram, more AI providers, CVs created and adapted from your answers, only the offers that fit you), plus the fixes below.
+
+### Fixed
+
+- A match card longer than Telegram's 4096-character limit (an offer with many requirements and long quotes) was rejected with "Message is too long", so the offer never reached you. The card now fits: the last keyword-detail lines are replaced by "… and N more requirements".
+- Started without an internet connection (for example right after the computer wakes up), the bot now waits for the connection instead of exiting.
+- The bot log no longer says "tracker xlsx refresh recovered after an earlier failure" after every tracker write; it only says it after a write that actually failed.
+
 ## [2.0.0-beta.13] - 2026-11-29
 
 Thirteenth pre-release for testers: richer LinkedIn offers, and re-analysis after you change your profile.
@@ -312,7 +322,8 @@ First public release.
 - Optional read-only Gmail status proposals for application replies.
 - `cli.py init` interactive setup wizard.
 
-[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.13...HEAD
+[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.13...v2.0.0
 [2.0.0-beta.13]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.12...v2.0.0-beta.13
 [2.0.0-beta.12]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.11...v2.0.0-beta.12
 [2.0.0-beta.11]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.10...v2.0.0-beta.11

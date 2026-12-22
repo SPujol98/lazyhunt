@@ -2470,7 +2470,7 @@ def run_claim(settings: Settings) -> tuple[int, list[Update]] | None:
     if announce_claim_code(secret, settings.ui_language):
         register_claim_link(app, secret, settings.ui_language)
     # close_loop=False: the next app runs on the same event loop.
-    app.run_polling(close_loop=False)
+    app.run_polling(close_loop=False, bootstrap_retries=-1)
     owner = app.bot_data.get(_CLAIMED_KEY)
     if owner is None:
         return None
@@ -2690,7 +2690,7 @@ def _run(settings: Settings) -> None:
         register_menu(setup_app, settings.ui_language, only=SETUP_COMMANDS)
         register_replay(setup_app, replay)  # the claim batch, after the menu
         # close_loop=False: the full app below runs on the same event loop.
-        setup_app.run_polling(close_loop=False)
+        setup_app.run_polling(close_loop=False, bootstrap_retries=-1)
         if not setup_app.bot_data.get(_SETUP_DONE_KEY):
             return  # stopped (Ctrl-C) while still in setup mode
         service = setup_app.bot_data.get(_SETUP_SERVICE_KEY)
@@ -2715,7 +2715,9 @@ def _run(settings: Settings) -> None:
         hidden=LEGACY_HIDDEN if settings.profile_dir is None else (),
     )
     register_replay(app, replay)  # the updates of the switch, after the menu
-    app.run_polling()  # long polling — no public endpoint, TLS, or webhook
+    app.run_polling(
+        bootstrap_retries=-1
+    )  # long polling — no public endpoint, TLS, or webhook
 
 
 if __name__ == "__main__":
