@@ -6,7 +6,9 @@ episode alert protocol. Three conditions:
 - ``yield_drop``: the last 2 ``ok`` scans found 0 jobs although at least 3 of
   the 5 ``ok`` scans before them found some.
 - ``parser_broken``: the latest ``ok`` scan parsed at least 4 jobs and more
-  than half of them have no company (the portal HTML probably changed).
+  than half of them have no company (the portal HTML probably changed). Once
+  alerted, its episode lasts until 6 ``ok`` scans in a row are healthy, so a
+  portal that alternates two layouts alerts once.
 - ``unconfirmed_streak``: the 3 latest ok-or-``empty_unconfirmed`` scans are all
   ``empty_unconfirmed`` (0 cards and no "no results" copy: a soft throttle or a
   total selector break) although at least 3 of the 5 ``ok`` scans before them
@@ -60,6 +62,10 @@ _HISTORY_HEALTHY: Final[int] = 3
 _UNCONFIRMED_RUN: Final[int] = 3
 _PARSER_MIN_JOBS: Final[int] = 4
 _PARSER_EMPTY_RATIO: Final[float] = 0.5
+# An alerted parser break ends only after this many healthy scans in a row:
+# a portal that alternates two page layouts stays ONE episode, not an alert
+# every time it switches back.
+_PARSER_RECOVERY_SCANS: Final[int] = 6
 _STATE_KEY: Final[str] = "beacon_health_alerted"
 
 
@@ -75,14 +81,21 @@ def _yield_drop(ok: Sequence[BeaconScanRow]) -> bool:
     return sum(1 for s in earlier if s.jobs_found > 0) >= _HISTORY_HEALTHY
 
 
-def _parser_broken(ok: Sequence[BeaconScanRow]) -> bool:
-    if not ok:
-        return False
-    latest = ok[0]
+def _broken_scan(scan: BeaconScanRow) -> bool:
     return (
-        latest.jobs_found >= _PARSER_MIN_JOBS
-        and latest.empty_company / latest.jobs_found > _PARSER_EMPTY_RATIO
+        scan.jobs_found >= _PARSER_MIN_JOBS
+        and scan.empty_company / scan.jobs_found > _PARSER_EMPTY_RATIO
     )
+
+
+def _parser_broken(ok: Sequence[BeaconScanRow]) -> bool:
+    return bool(ok) and _broken_scan(ok[0])
+
+
+def _parser_break_lingers(scans: Sequence[BeaconScanRow]) -> bool:
+    """A break was seen in the last :data:`_PARSER_RECOVERY_SCANS` ok scans."""
+    ok = [s for s in scans if s.status == "ok"]
+    return any(_broken_scan(s) for s in ok[:_PARSER_RECOVERY_SCANS])
 
 
 def _unconfirmed_streak(scans: Sequence[BeaconScanRow]) -> bool:
@@ -189,7 +202,10 @@ def new_alerts(
         for c in CONDITIONS
         if c in active and c not in alerted
     ]
-    return fresh, (alerted & active) | {a.condition for a in fresh}
+    ongoing = set(active)
+    if _parser_break_lingers(scans):
+        ongoing.add(PARSER_BROKEN)
+    return fresh, (alerted & ongoing) | {a.condition for a in fresh}
 
 
 def _read_state(repo: OfferRepository) -> dict[str, list[str]]:

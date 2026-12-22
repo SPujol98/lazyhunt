@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-22
+
+LinkedIn's newer search page read correctly, and a quieter company alert.
+
+### Fixed
+
+- LinkedIn's newer search page (`/jobs/search-results/`) shows every job title twice, so the extension read the title as the company and the company as the location. It now skips the repeated title (and a " (Verified job)" badge), so the company filter and the cards get the real company. Reload the extension after updating.
+- A search whose portal alternates two page layouts no longer repeats the "offers arrive without a company" alert every time it switches: it alerts once, and again only after 6 healthy scans in a row followed by a new break.
+
 ## [2.0.0] - 2026-12-22
 
 First stable release of v2: everything in the 13 pre-releases since 0.5.0 (guided setup in Telegram, more AI providers, CVs created and adapted from your answers, only the offers that fit you), plus the fixes below.
@@ -322,7 +331,8 @@ First public release.
 - Optional read-only Gmail status proposals for application replies.
 - `cli.py init` interactive setup wizard.
 
-[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.13...v2.0.0
 [2.0.0-beta.13]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.12...v2.0.0-beta.13
 [2.0.0-beta.12]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.11...v2.0.0-beta.12

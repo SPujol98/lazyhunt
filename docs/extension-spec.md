@@ -515,12 +515,16 @@ output: a promise of `[{ id, title, company, location, link }]`:
    applicant hints ("evaluating applicants", "actively evaluating", "evaluando
    solicitudes", "menos de 10/25 solicitantes") and network hints ("contacto(s)
    trabaja", "antiguo alumno", "de contacto").
-4. Remaining lines by position: title (first, cut to 200 characters), company
+4. When the second line repeats the title (the `/jobs/search-results/` page,
+   and the anchor strategy, show it twice; the first copy may end in a badge
+   such as " (Verified job)"), the first copy is dropped and the plain one is
+   the title.
+5. Remaining lines by position: title (first, cut to 200 characters), company
    (second), location (third); missing ones are `''`. The fields are therefore
    positional: a card without a company line shifts the location into
    `company` (pinned by a characterization test; keep it unless the owner
    decides otherwise).
-5. `link` is always the canonical URL of the id; `id` is the digit string.
+6. `link` is always the canonical URL of the id; `id` is the digit string.
 
 Edge cases pinned by `tests/fixtures/portals/linkedin_*.html` (portals harness)
 and the characterization harness: duplicate componentkey cards, unrelated

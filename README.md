@@ -492,7 +492,7 @@ With `match_mode = "hybrid"`, when the AI judge is temporarily unavailable (HTTP
 
 - Open the search in your browser by hand: you may have been logged out, shown a captcha, or the search really has no new offers.
 - Title filters and the location gate can drop everything; try a broader search, or turn the title filter off for that search in the extension's Options.
-- A **⚠️ beacon** alert means a beacon that used to return offers now returns none, or its offers arrive without a company, or that its last scans came back empty without the portal's "no results" page (the alert names the portal when the beacon's name or search says which one). The portal probably changed its pages or blocked you for a while; open it by hand, and see [docs/portals.md](docs/portals.md) for each portal's known limits.
+- A **⚠️ beacon** alert means a beacon that used to return offers now returns none, or its offers arrive without a company, or that its last scans came back empty without the portal's "no results" page (the alert names the portal when the beacon's name or search says which one). Each problem alerts once: the "without a company" alert comes back only after 6 healthy scans in a row followed by a new break. The portal probably changed its pages or blocked you for a while; open it by hand, and see [docs/portals.md](docs/portals.md) for each portal's known limits.
 
 </details>
 
@@ -536,7 +536,7 @@ Found a security problem? Please follow [SECURITY.md](SECURITY.md) instead of op
 
 ## Project status and limitations
 
-LazyHunt `v2.0.0` is its first stable release (see the [changelog](CHANGELOG.md)) and was built first for one person's job search in Spain.
+LazyHunt `v2.0.1` is its current stable release (see the [changelog](CHANGELOG.md)) and was built first for one person's job search in Spain.
 
 - Location rules ship for Catalonia and Spain; other regions need their own data.
 - Portal adapters depend on each site's page structure and can break when a site changes.

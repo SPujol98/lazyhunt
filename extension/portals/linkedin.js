@@ -60,6 +60,10 @@ async function extractJobsFromPage() {
     const trimmed = lines.map((line) => line.trim());
     const easyApply = trimmed.some(isEasyApply);
     const kept = trimmed.filter((line) => line && !isEasyApply(line) && !isNoise(line));
+    // The /jobs/search-results/ page repeats the title on the second line, the
+    // first copy sometimes ending in a badge ("Title (Verified job)"): keep the
+    // plain copy as the title so the company and location stay in place.
+    if (kept.length > 1 && (kept[0] === kept[1] || kept[0].startsWith(`${kept[1]} (`))) kept.shift();
     const [title = '', company = '', location = ''] = kept;
     const card = { id, title: title.slice(0, 200), company, location, link: `https://www.linkedin.com/jobs/view/${id}/` };
     if (easyApply) card.easyApply = true;

@@ -258,8 +258,25 @@ def test_parser_episode_alerts_once() -> None:
     first, state = _alerts([S(5, empty=4)])
     again, state = _alerts([S(6, empty=5), S(5, empty=4)], state)
     assert len(first) == 1 and again == []
-    cleared, state = _alerts([S(6), S(6, empty=5)], state)
+    # The episode ends only after 6 healthy scans in a row (a flapping portal
+    # stays one episode); then a new break alerts again.
+    healthy = [S(6) for _ in range(6)]
+    cleared, state = _alerts([*healthy, S(6, empty=5)], state)
     assert cleared == [] and state == set()
+    second, state = _alerts([S(6, empty=5), *healthy], state)
+    assert len(second) == 1 and state == {PARSER_BROKEN}
+
+
+def test_a_flapping_parser_break_alerts_only_once() -> None:
+    """Owner's bot, 2026-12-22: a LinkedIn search alternated 25/25 and 0/25
+    cards without company every 30 minutes and re-alerted on each break."""
+    first, state = _alerts([S(25, empty=25)])
+    assert len(first) == 1
+    scans = [S(25, empty=25)]
+    for empty in (0, 25, 0, 0, 25, 25, 0, 25):
+        scans.insert(0, S(25, empty=empty))
+        alerts, state = _alerts(scans, state)
+        assert alerts == [] and state == {PARSER_BROKEN}
 
 
 # --- migration v12 and repository ------------------------------------------------------

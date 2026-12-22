@@ -82,12 +82,17 @@ async function main() {
     { id: '1000000001', title: 'AI Engineer', company: 'Acme Robotics', location: 'Barcelona, Catalonia, Spain', link: 'https://www.linkedin.com/jobs/view/1000000001/', easyApply: true },
     { id: '1000000002', title: 'Backend Developer', company: 'Globex', location: 'Madrid, Spain', link: 'https://www.linkedin.com/jobs/view/1000000002/' },
   ]);
+  check('linkedin search-results page repeats the title', await extract(linkedin, fixture('linkedin_search_results.html')), [
+    { id: '4000000001', title: 'Junior AI Developer | Barcelona', company: 'Acme Robotics', location: 'Barcelona (Hybrid)', link: 'https://www.linkedin.com/jobs/view/4000000001/' },
+    { id: '4000000002', title: 'Python Developer', company: 'Globex', location: 'Sant Just Desvern (Hybrid)', link: 'https://www.linkedin.com/jobs/view/4000000002/' },
+    { id: '4000000003', title: 'AI Deployment Engineer - Barcelona', company: 'Initech', location: 'Barcelona (Hybrid)', link: 'https://www.linkedin.com/jobs/view/4000000003/' },
+  ]);
   check('linkedin legacy list strategy', await extract(linkedin, fixture('linkedin_legacy.html')), [
     { id: '2000000001', title: 'Data Engineer', company: 'Initech', location: 'Remote', link: 'https://www.linkedin.com/jobs/view/2000000001/' },
   ]);
   check('linkedin anchor strategy', await extract(linkedin, fixture('linkedin_anchors.html')), [
-    { id: '3000000001', title: 'ML Engineer', company: 'ML Engineer', location: 'Umbrella', link: 'https://www.linkedin.com/jobs/view/3000000001/' },
-    { id: '3000000002', title: 'Platform Engineer', company: 'Platform Engineer', location: 'Hooli', link: 'https://www.linkedin.com/jobs/view/3000000002/' },
+    { id: '3000000001', title: 'ML Engineer', company: 'Umbrella', location: 'Valencia', link: 'https://www.linkedin.com/jobs/view/3000000001/' },
+    { id: '3000000002', title: 'Platform Engineer', company: 'Hooli', location: '', link: 'https://www.linkedin.com/jobs/view/3000000002/' },
   ]);
   check('linkedin empty page', await extract(linkedin, '<main><p>nothing</p></main>'), []);
 
