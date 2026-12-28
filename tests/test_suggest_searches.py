@@ -8,6 +8,7 @@ from cva.claimsdb import Claim, ClaimsDB, load_claims
 from cva.ingest.sources import SOURCES
 from cva.suggest import (
     DEFAULT_PROFILE_TARGETS,
+    MAX_SUGGESTIONS,
     ProfileTargets,
     suggest_searches,
     suggested_searches_payload,
@@ -43,9 +44,12 @@ def claims() -> ClaimsDB:
     )
 
 
-def test_returns_between_six_and_eight_searches(claims: ClaimsDB) -> None:
-    out = suggest_searches(claims, DEFAULT_PROFILE_TARGETS)
-    assert 6 <= len(out) <= 8
+def test_returns_between_six_and_ten_searches(claims: ClaimsDB) -> None:
+    out = suggest_searches(claims, DEFAULT_PROFILE_TARGETS, level="mid")
+    assert 6 <= len(out) <= 10
+    # A junior (or unstated) level adds 2 internship searches per family.
+    junior = suggest_searches(claims, DEFAULT_PROFILE_TARGETS)
+    assert len(junior) == len(out) + 4 <= MAX_SUGGESTIONS
 
 
 def test_is_deterministic(claims: ClaimsDB) -> None:
@@ -108,7 +112,7 @@ def test_no_duplicates_by_keywords_and_location(claims: ClaimsDB) -> None:
 
 
 def test_without_skills_only_role_searches(claims: ClaimsDB) -> None:
-    out = suggest_searches(_db(), DEFAULT_PROFILE_TARGETS)
+    out = suggest_searches(_db(), DEFAULT_PROFILE_TARGETS, level="mid")
     assert out
     assert all(s.title_filter == "on" for s in out)
 
@@ -134,7 +138,7 @@ def test_names_are_readable_and_unique(claims: ClaimsDB) -> None:
 
 def test_real_claims_db_yields_valid_payload() -> None:
     payload = suggested_searches_payload()
-    assert 6 <= len(payload) <= 8
+    assert 6 <= len(payload) <= MAX_SUGGESTIONS
     json.dumps(payload)  # JSON serializable
     for item in payload:
         assert set(item) == {

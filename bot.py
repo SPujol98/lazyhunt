@@ -145,6 +145,7 @@ from cva.notifier import (
     sent_message,
     sent_outcome_keyboard,
     unknown_role_message,
+    with_internship_marker,
     with_no_cv_line,
 )
 from cva.onboarding import cv_catalog
@@ -473,6 +474,8 @@ async def _analyze_and_reply(
         salary_line=service.card_extras(offer_id),
         lang=ui,
     )
+    if service.is_internship(offer_id):
+        card = with_internship_marker(card, lang=ui)
     await reply.reply_text(
         card if no_cv is None else with_no_cv_line(card, no_cv, lang=ui),
         reply_markup=cv_keyboard(

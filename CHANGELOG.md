@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-28
+
+Internships stand out on their cards and get their own suggested searches, and Options › Searches catches duplicate searches.
+
+### Added
+
+- Internships: an offer whose title says intern, internship, trainee, prácticas or becario/a (or whose description mentions an internship agreement or programme) arrives with 🎓 instead of the usual icon and a "🎓 Prácticas / internship" line.
+- **Suggest from my profile** proposes internship searches in English and Spanish (`AI Engineer internship`, `prácticas AI Engineer`) when your level is junior or not stated, and "Software Engineer" is now one of the default backend roles.
+- Options › Searches: a suggestion you already have starts unticked and says so; **Save** refuses two searches with the same name, or the same keywords and location on one portal, and warns when a search has no portal ticked.
+
 ## [2.0.1] - 2026-12-22
 
 LinkedIn's newer search page read correctly, and a quieter company alert.
@@ -331,7 +341,8 @@ First public release.
 - Optional read-only Gmail status proposals for application replies.
 - `cli.py init` interactive setup wizard.
 
-[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/SPujol98/lazyhunt/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.13...v2.0.0
 [2.0.0-beta.13]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.12...v2.0.0-beta.13

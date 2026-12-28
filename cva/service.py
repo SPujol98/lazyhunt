@@ -119,6 +119,7 @@ from cva.match.followup import (
     resolve_recipient,
 )
 from cva.match.gates import GatePrefs, GateResult, gate_reason, run_gates
+from cva.match.internship import is_internship
 from cva.match.interview_prep import (
     STAGES,
     CompanyFact,
@@ -183,6 +184,7 @@ from cva.notifier import (
     keyboard_to_json,
     new_job_keyboard,
     with_also_on,
+    with_internship_marker,
     with_no_cv_line,
 )
 from cva.onboarding.commit import WRITE_LOCK
@@ -2696,6 +2698,8 @@ class JobService:
             text = with_also_on(text, self.also_on(offer_id), lang=self._lang)
         except Exception as exc:  # noqa: BLE001 — the card goes out regardless
             _logger.warning("also-on lookup failed for offer #%s: %s", offer_id, exc)
+        if self.is_internship(offer_id):
+            text = with_internship_marker(text, lang=self._lang)
         text = fit_card(text, lang=self._lang)
         sent = await notify(text, keyboard)
         if sent is None:
@@ -2711,6 +2715,11 @@ class JobService:
             )
         except Exception as exc:  # noqa: BLE001 — bookkeeping never loses a card
             _logger.warning("could not store card of offer #%s: %s", offer_id, exc)
+
+    def is_internship(self, offer_id: int) -> bool:
+        """True when the offer is an internship (🎓 marker on its card)."""
+        offer = self.offer(offer_id)
+        return is_internship(offer.posicion, offer.source_data)
 
     def cv_needed(self, offer_id: int) -> bool:
         """False when the offer's portal is applied to without a CV."""

@@ -340,6 +340,18 @@ def _keyword_more_pattern() -> "re.Pattern[str]":
 _KEYWORD_MORE: Final = _keyword_more_pattern()
 
 
+def with_internship_marker(text: str, *, lang: Lang = LEGACY_LANG) -> str:
+    """An internship card: 🎓 replaces the header's leading emoji and one
+    "🎓 Prácticas / internship" line follows the header (after the URL line
+    when there is one). Plain-text cards only."""
+    lines = text.split("\n")
+    head, _, rest = lines[0].partition(" ")
+    lines[0] = f"🎓 {rest}" if rest and not head.isalnum() else f"🎓 {lines[0]}"
+    at = 2 if len(lines) > 1 and lines[1].startswith(("http://", "https://")) else 1
+    lines.insert(at, t("notifier.internship", lang))
+    return "\n".join(lines)
+
+
 def telegram_length(text: str) -> int:
     """Length as Telegram counts it: UTF-16 code units (an emoji counts 2)."""
     return len(text.encode("utf-16-le")) // 2

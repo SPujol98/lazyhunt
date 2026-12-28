@@ -914,7 +914,7 @@ def _make_handler(
         prefs = _prefs()
         body: dict[str, Any] = {
             "searches": suggested_searches_payload(
-                claims_path, prefs.search_targets, _portals()
+                claims_path, prefs.search_targets, _portals(), prefs.search.level
             )
         }
         if prefs.title_filters != TitleFilterPrefs():

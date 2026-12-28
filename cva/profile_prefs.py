@@ -29,7 +29,7 @@ exactly as before. Unknown tables/keys and wrongly typed values raise
 
     [search_targets]                   # cva/suggest.py
     ai_roles = ["AI Engineer", "LLM Engineer"]
-    backend_roles = ["Backend Developer", "Python Developer"]
+    backend_roles = ["Backend Developer", "Python Developer", "Software Engineer"]
     locations = ["Barcelona", "remoto"]
 
     [cover_letter]                     # cva/match/cover_letter.py

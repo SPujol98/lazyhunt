@@ -316,6 +316,11 @@ body.options {
   font-weight: 600;
 }
 
+.suggest-present {
+  font-style: italic;
+  opacity: 0.8;
+}
+
 .preview summary {
   cursor: pointer;
   font-weight: 600;

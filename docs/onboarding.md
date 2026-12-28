@@ -208,7 +208,7 @@ backlog.
 
 **Suggest from my profile** (extension **Options › Searches**) asks the bot
 for ready-to-edit searches (`GET /searches/suggested`). They are built from
-your answers, up to 8 of them:
+your answers, up to 14 of them:
 
 - **Keywords:** the roles of each position you chose: the built-in AI and
   Backend roles, and your own titles (`search_roles`).
@@ -220,6 +220,11 @@ your answers, up to 8 of them:
 - **Portals:** LinkedIn and InfoJobs, plus the other registered portals
   that opt in to suggestions (narrowed to `enabled_portals` when you set
   that list by hand); you then tick, in each search, the portals it runs on.
+- **Internships:** when your level is junior (or not stated), each position
+  also gets its first role as an internship in English and Spanish
+  (`<role> internship`, `prácticas <role>`), without the title filter.
+  Internship offers arrive with 🎓 on their card and a "🎓 Prácticas /
+  internship" line.
 
 Nothing is written for this: the places are derived each time the bot reads
 `preferences.toml`, so `/setup location`, `/setup positions` and the Profile

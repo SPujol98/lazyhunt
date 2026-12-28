@@ -531,16 +531,43 @@ async function areaSuggest() {
   await click($('suggestBtn'));
   const call = b.calls.fetches.find((f) => f.url === 'http://127.0.0.1:8765/searches/suggested');
   check('GET with the secret header', call && [call.method, call.headers['x-cva-bridge-secret']], ['GET', 'sec']);
-  check('panel shown with the valid rows, all selected', [$('suggestPanel').hidden, $('suggestList').querySelectorAll('input').map((i) => i.checked)], [false, [true, true]]);
+  check('panel shown with the valid rows; the one already present starts unticked', [$('suggestPanel').hidden, $('suggestList').querySelectorAll('input').map((i) => i.checked)], [false, [true, false]]);
+  check('the present row says so', $('suggestList').textContent.includes('already in your searches'), true);
   check('profileTitleFilters stored', b.store.profileTitleFilters, { ai: { enabled: true, includeGroups: [['Agent']], excludeTerms: ['Intern'] } });
   check('no saved filters -> the editor shows the new defaults', [$('filterInclude').value, $('filterExclude').value], ['Agent', 'Intern']);
   await click($('addSuggestedBtn'));
-  check('added and skipped reported', $('toast').textContent, 'Added 1, skipped 1 already present. Save to keep them.');
+  check('added and skipped reported', $('toast').textContent, 'Added 1, skipped 0 already present. Save to keep them.');
   check('not stored before Save', b.store.searches, store.searches);
   await click($('saveBtn'));
   const searches = b.store.searches || [];
   check('Save persists the merge (existing first, untouched)', searches.map((s) => [s.name, s.keywords, s.location]), [['Existing', 'existing kw', ''], ['AI BCN', 'ai engineer', 'Barcelona']]);
   ok('the new search has a fresh s_ id', /^s_[a-z0-9]{8}$/.test((searches[1] || {}).id || ''), searches[1]);
+
+  for (const [label, searches2, message] of [
+    ['save: two searches with the same name are refused', [
+      { id: 's_a', name: 'AI', keywords: 'ai engineer', location: 'Barcelona', filterProfile: 'ai', portals: ['linkedin'], titleFilter: 'on' },
+      { id: 's_b', name: 'AI', keywords: 'llm engineer', location: 'Barcelona', filterProfile: 'ai', portals: ['linkedin'], titleFilter: 'on' },
+    ], 'Two searches are called "AI": names must be unique.'],
+    ['save: the same query twice on one portal is refused', [
+      { id: 's_a', name: 'AI BCN', keywords: 'AI Engineer', location: 'Barcelona', filterProfile: 'ai', portals: ['linkedin'], titleFilter: 'on' },
+      { id: 's_b', name: 'AI again', keywords: 'ai engineer', location: 'barcelona', filterProfile: 'ai', portals: ['linkedin'], titleFilter: 'off' },
+    ], '"AI BCN" and "AI again" search the same on LinkedIn: untick that portal in one of them.'],
+  ]) {
+    setScenario(label);
+    await loadPage(OPTIONS, { ...store, searches: searches2 });
+    await type($('intervalInput'), '30');
+    await click($('saveBtn'));
+    check('error toast', $('toast').textContent, message);
+    check('nothing stored', b.store.settings.intervalMinutes, 60);
+  }
+
+  setScenario('save: a search with no portal is saved with a warning');
+  await loadPage(OPTIONS, { ...store, searches: [
+    { id: 's_a', name: 'Idle', keywords: 'ai engineer', location: '', filterProfile: 'ai', portals: [], titleFilter: 'on' },
+  ] });
+  await click($('saveBtn'));
+  check('saved', (b.store.searches || []).map((x) => x.name), ['Idle']);
+  check('warning toast', $('toast').textContent, 'No portal is ticked in: Idle. Those searches never run.');
 
   setScenario('suggest: saved filters are not replaced in the editor');
   await loadPage(OPTIONS, { ...store, titleFilter: { enabled: true, includeGroups: [['Mine']], excludeTerms: [] } }, { suggested });

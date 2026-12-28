@@ -1189,5 +1189,38 @@
   },
   "profileTemplateCompact": {
     "message": "Compact template"
+  },
+  "errorSearchDuplicateName": {
+    "message": "Two searches are called \"$p1$\": names must be unique.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorSearchSameQuery": {
+    "message": "\"$p1$\" and \"$p2$\" search the same on $p3$: untick that portal in one of them.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      },
+      "p3": {
+        "content": "$3"
+      }
+    }
+  },
+  "warnSearchNoPortal": {
+    "message": "No portal is ticked in: $p1$. Those searches never run.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "suggestPresent": {
+    "message": "already in your searches"
   }
 }

@@ -103,7 +103,7 @@ def test_default_prefs_equal_todays_constants() -> None:
     assert DEFAULT_PREFS.gates.home_region == "catalonia"
     assert DEFAULT_PREFS.search_targets == ProfileTargets(
         ai_roles=("AI Engineer", "LLM Engineer"),
-        backend_roles=("Backend Developer", "Python Developer"),
+        backend_roles=("Backend Developer", "Python Developer", "Software Engineer"),
         locations=("Barcelona", "remoto"),
     )
     assert DEFAULT_PREFS.search_targets == DEFAULT_PROFILE_TARGETS

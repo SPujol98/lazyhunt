@@ -1189,5 +1189,38 @@
   },
   "profileTemplateCompact": {
     "message": "plantilla Compacta"
+  },
+  "errorSearchDuplicateName": {
+    "message": "Hay dos búsquedas llamadas \"$p1$\": los nombres deben ser únicos.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorSearchSameQuery": {
+    "message": "\"$p1$\" y \"$p2$\" buscan lo mismo en $p3$: desmarca ese portal en una de las dos.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      },
+      "p3": {
+        "content": "$3"
+      }
+    }
+  },
+  "warnSearchNoPortal": {
+    "message": "No hay ningún portal marcado en: $p1$. Esas búsquedas no se ejecutan nunca.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "suggestPresent": {
+    "message": "ya la tienes"
   }
 }

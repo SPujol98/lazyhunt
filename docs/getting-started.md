@@ -233,7 +233,10 @@ bot before answering anything, choose the demo profile in the wizard (or set
 4. In **Options › Searches**, press **Suggest from my profile**. It proposes
    searches built from your answers: the roles of each position you chose, in
    your city when you accept on-site or hybrid work, plus a remote search
-   when you accept remote work. Tick the ones you want, or add your own.
+   when you accept remote work, and internship searches in English and
+   Spanish when your level is junior. Tick the ones you want, or add your own.
+   The ones you already have start unticked. **Save** refuses two searches
+   with the same name, or the same keywords and location on one portal.
    Until you have a search, the popup says "No searches yet" and points here.
 
 ## 8. Get your first offer

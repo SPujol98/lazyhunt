@@ -16,7 +16,8 @@ import {
   resolveTitleFilters,
 } from './filter.js';
 import {
-  configUrl, dedupeSearchIds, expandSearches, mergeSuggestedSearches, normalizeSearches,
+  configUrl, dedupeSearchIds, expandSearches, markPresentSuggestions, mergeSuggestedSearches, normalizeSearches,
+  searchConflict, searchesWithoutPortals,
   pairUrl, parseBotConfig, parseSuggestions, resolveEnabledPortals, suggestionsUrl,
 } from './searches.js';
 import { mountProfileEditor, parseProfile, profileUrl } from './profile_editor.js';
@@ -857,7 +858,7 @@ async function suggestSearches() {
     renderFilter();
     renderSearches();
     drawManualRows();
-    state.suggestions = rows.map((search) => ({ search, selected: true }));
+    state.suggestions = markPresentSuggestions(state.draft.searches, rows);
     renderSuggestions();
     toast(rows.length
       ? tr('suggestFound', rows.length, '$1 suggestions from your profile.')
@@ -880,7 +881,8 @@ function renderSuggestions() {
           onchange: (e) => { item.selected = Boolean(e.currentTarget.checked); },
         }),
         el('span', { class: 'suggest-name', text: s.name || s.keywords }),
-        el('span', { class: 'muted', text: details })));
+        el('span', { class: 'muted', text: details }),
+        item.present ? el('span', { class: 'suggest-present', text: tr('suggestPresent', null, 'already in your searches') }) : null));
   }));
 }
 
@@ -922,6 +924,14 @@ function validate() {
     if (!String(search.name || '').trim() || !String(search.keywords || '').trim()) {
       return tr('errorSearchIncomplete', i + 1, 'Search $1 needs a name and keywords.');
     }
+  }
+  const clash = searchConflict(normalizeSearches(state.draft.searches, state.families));
+  if (clash && clash.kind === 'name') {
+    return tr('errorSearchDuplicateName', clash.first, 'Two searches are called "$1": names must be unique.');
+  }
+  if (clash) {
+    return tr('errorSearchSameQuery', [clash.first, clash.second, (PORTALS.find((p) => p.id === clash.portal) || { label: clash.portal }).label],
+      '"$1" and "$2" search the same on $3: untick that portal in one of them.');
   }
   return null;
 }
@@ -988,6 +998,10 @@ async function save() {
     await notifyWorker();
     if (connectionChanged) await fetchBotConfig();
     setSaveState(tr('saveStateSaved', null, 'Saved'));
+    const idle = searchesWithoutPortals(searches);
+    if (idle.length) {
+      toast(tr('warnSearchNoPortal', idle.join(', '), 'No portal is ticked in: $1. Those searches never run.'), 'info');
+    }
     setTimeout(() => {
       if ($('saveState').textContent === tr('saveStateSaved', null, 'Saved')) setSaveState('');
     }, 2500);

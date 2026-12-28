@@ -149,6 +149,48 @@ export function mergeSuggestedSearches(existing, picked, newId, families) {
   return { searches, added, skipped };
 }
 
+// --- Save checks (owner 2026-12-28) ----------------------------------------------
+
+// First pair of searches that clash, or null: two with the same name, or two
+// with the same normalized keywords + location that share a portal (that
+// portal would run the same query twice). The same query on different portals
+// is allowed: it can carry a different filter per portal.
+export function searchConflict(searches) {
+  const list = Array.isArray(searches) ? searches : [];
+  const names = new Map();
+  const runs = new Map();
+  for (const search of list) {
+    const name = String((search && search.name) || '').trim();
+    if (name && names.has(name)) return { kind: 'name', first: names.get(name), second: name, portal: '' };
+    if (name) names.set(name, name);
+    const key = searchKey(search);
+    for (const portal of (search && Array.isArray(search.portals) ? search.portals : [])) {
+      const run = `${portal}|${key}`;
+      if (runs.has(run)) return { kind: 'same', first: runs.get(run), second: name, portal };
+      runs.set(run, name);
+    }
+  }
+  return null;
+}
+
+// Names of the searches with no portal ticked: nothing ever runs them.
+export function searchesWithoutPortals(searches) {
+  return (Array.isArray(searches) ? searches : [])
+    .filter((s) => s && !(Array.isArray(s.portals) && s.portals.length))
+    .map((s) => String(s.name || s.keywords || '').trim());
+}
+
+// Suggestion rows for the options panel: one already among the searches (same
+// normalized keywords + location, as mergeSuggestedSearches skips it) starts
+// unticked and is flagged `present`.
+export function markPresentSuggestions(existing, suggestions) {
+  const keys = new Set((existing || []).map(searchKey));
+  return (suggestions || []).map((search) => {
+    const present = keys.has(searchKey(search));
+    return { search, selected: !present, present };
+  });
+}
+
 // --- Per-portal opt-in (safe-defaults T2) ------------------------------------------
 // `enabledPortals` (storage) lists the portal ids the owner turned on; a portal
 // is scanned only when it is listed here, has its browser permission, and (when

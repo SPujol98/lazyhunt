@@ -114,6 +114,7 @@ EN: Final[dict[str, str]] = {
     "notifier.judge_walls": "Walls:",
     "notifier.judge_keyword_detail": "Keyword detail:",
     "notifier.keyword_more": "… and {n} more requirements",
+    "notifier.internship": "🎓 Internship / prácticas",
     "notifier.cover_letter_asked": " (requested)",
     "notifier.cover_sources_none": (
         "ℹ️ I found no reliable company data: paragraph 2 relies only on the "
@@ -407,6 +408,7 @@ ES: Final[dict[str, str]] = {
     "notifier.judge_walls": "Muros:",
     "notifier.judge_keyword_detail": "Detalle por palabra clave:",
     "notifier.keyword_more": "… y {n} requisitos más",
+    "notifier.internship": "🎓 Prácticas / internship",
     "notifier.cover_letter_asked": " (la piden)",
     "notifier.cover_sources_none": (
         "ℹ️ No encontré datos fiables de la empresa: el párrafo 2 se apoya "

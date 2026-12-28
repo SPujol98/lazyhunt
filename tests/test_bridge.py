@@ -180,7 +180,7 @@ def test_suggested_searches_returns_json(started: Any) -> None:
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/json"
     searches = resp.json()["searches"]
-    assert 6 <= len(searches) <= 8
+    assert 6 <= len(searches) <= 14
     assert {
         "name",
         "keywords",

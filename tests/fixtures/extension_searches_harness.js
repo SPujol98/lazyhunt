@@ -23,6 +23,7 @@ async function main() {
     searchKey, mergeSuggestedSearches, suggestionsUrl, parseSuggestions,
     beaconPortalId, legacyEnabledPortals, resolveEnabledPortals, filterBeaconsByPortal,
     combineEnabledPortals, configUrl, parseBotConfig,
+    searchConflict, searchesWithoutPortals, markPresentSuggestions,
   } = await load('searches.js');
   const { portalFor } = await load('portals/registry.js');
   const { portalOrigin, termsWarning } = await load('portals/terms.js');
@@ -134,6 +135,36 @@ async function main() {
       const clash = mergeSuggestedSearches(existing, [picked[1]], () => ids.shift());
       check('merge never reuses an existing id', clash.searches.map((x) => x.id), ['s_old', 'fresh']);
     }
+  }
+
+  // --- duplicate checks (owner 2026-12-28: "agregar los checks [...] de duplicados") ---
+  {
+    const s = (name, keywords, location, portals) => ({ id: name, name, keywords, location, portals });
+    check('conflict: none for distinct searches', searchConflict([
+      s('A', 'AI Engineer', 'Barcelona', ['linkedin']), s('B', 'AI Engineer', 'remoto', ['linkedin']),
+    ]), null);
+    check('conflict: same keywords + place on a shared portal (case/accents ignored)', searchConflict([
+      s('A', 'AI Engineer', 'Barcelona', ['linkedin', 'infojobs']), s('B', 'Backend', 'Barcelona', ['linkedin']),
+      s('C', ' ai  engineer ', 'BARCELONA', ['infojobs']),
+    ]), { kind: 'same', first: 'A', second: 'C', portal: 'infojobs' });
+    check('conflict: same query on different portals is allowed', searchConflict([
+      s('A', 'AI Engineer', 'Barcelona', ['linkedin']), s('B', 'ai engineer', 'barcelona', ['infojobs']),
+    ]), null);
+    check('conflict: two searches with the same name', searchConflict([
+      s('AI', 'AI Engineer', 'Barcelona', ['linkedin']), s(' AI ', 'LLM Engineer', 'Barcelona', ['linkedin']),
+    ]), { kind: 'name', first: 'AI', second: 'AI', portal: '' });
+    check('conflict: tolerates junk', [searchConflict(null), searchConflict([])], [null, null]);
+    check('without portals: names of searches no portal runs', searchesWithoutPortals([
+      s('A', 'x', '', ['linkedin']), s('B', 'y', '', []), { name: 'C', keywords: 'z' },
+    ]), ['B', 'C']);
+    const existing = [s('Mine', 'AI Engineer', 'barcelona', ['linkedin'])];
+    const marked = markPresentSuggestions(existing, [
+      s('AI Engineer · Barcelona', 'ai engineer', 'Barcelona', ['linkedin']),
+      s('Software Engineer · Barcelona', 'Software Engineer', 'Barcelona', ['linkedin']),
+    ]);
+    check('suggestions already present start unticked and say so',
+      marked.map((m) => [m.search.name, m.selected, m.present]),
+      [['AI Engineer · Barcelona', false, true], ['Software Engineer · Barcelona', true, false]]);
   }
 
   // --- searches.js --------------------------------------------------------------------

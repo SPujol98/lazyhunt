@@ -1,7 +1,8 @@
 """Deterministic search suggestions from the owner's profile (no LLM).
 
 ``suggest_searches`` turns the target roles and the most-used skills of the
-claims DB into 6-8 ready-to-edit auto searches, one group per role family
+claims DB into ready-to-edit auto searches (plus internship ones for junior
+profiles), one group per role family
 (the built-in ``ai`` and ``backend``, or the profile's declared families). The bridge serves them (``GET /searches/suggested``) to
 the extension options page, where the owner picks the ones to add. Pure and
 stable: the same inputs always give the same list in the same order.
@@ -17,7 +18,9 @@ from cva.families import FamilyRegistry
 from cva.ingest.sources import SOURCES
 from cva.profile_paths import resolve_profile_paths
 
-MAX_SUGGESTIONS: Final[int] = 8
+MAX_SUGGESTIONS: Final[int] = 14
+# Profile levels that also get internship searches (None = level not stated).
+_INTERNSHIP_LEVELS: Final[frozenset[str | None]] = frozenset({None, "junior"})
 _SKILLS_PER_SEARCH: Final[int] = 2
 
 # Primary claim tag (first entry of a skill claim's ``tags``) -> profile.
@@ -51,7 +54,7 @@ class ProfileTargets:
 
 DEFAULT_PROFILE_TARGETS: Final[ProfileTargets] = ProfileTargets(
     ai_roles=("AI Engineer", "LLM Engineer"),
-    backend_roles=("Backend Developer", "Python Developer"),
+    backend_roles=("Backend Developer", "Python Developer", "Software Engineer"),
 )
 
 
@@ -125,8 +128,12 @@ def _profile_searches(
     skills: Sequence[str],
     locations: Sequence[str],
     portals: tuple[str, ...],
+    *,
+    internships: bool = False,
 ) -> list[Search]:
-    """Role searches (title filter on) then one skill-combo search (off)."""
+    """Role searches (title filter on), one skill-combo search (off), and with
+    ``internships`` the first role as an internship in English and Spanish
+    (off: internship titles rarely match the family's title filter)."""
     out: list[Search] = []
 
     def add(keywords: str, location: str, title_filter: Literal["on", "off"]) -> None:
@@ -148,6 +155,9 @@ def _profile_searches(
             add(role, locations[0], "on")
     if skills and locations:
         add(" ".join(skills[:_SKILLS_PER_SEARCH]), locations[0], "off")
+    if internships and roles and locations:
+        add(f"{roles[0]} internship", locations[0], "off")
+        add(f"prácticas {roles[0]}", locations[0], "off")
     return out
 
 
@@ -157,8 +167,12 @@ def suggest_searches(
     *,
     portals: Sequence[str] | None = None,
     families: FamilyRegistry | None = None,
+    level: str | None = None,
 ) -> list[Search]:
     """Up to MAX_SUGGESTIONS deterministic searches, one group per family.
+
+    A junior profile, or one that states no level, also gets internship
+    searches ("<role> internship", "prácticas <role>") per family.
 
     ``families`` (else ``profile_targets.families``) are the profile's role
     families, in declared order, each with its ``search_roles``; with neither,
@@ -176,7 +190,12 @@ def suggest_searches(
         tags = _SKILL_TAGS.get(profile)
         skills = _ranked_skills(claims, tags) if tags is not None else []
         suggestions += _profile_searches(
-            profile, roles, skills, profile_targets.locations, chosen
+            profile,
+            roles,
+            skills,
+            profile_targets.locations,
+            chosen,
+            internships=level in _INTERNSHIP_LEVELS,
         )
     seen: set[tuple[str, str]] = set()
     unique: list[Search] = []
@@ -192,6 +211,7 @@ def suggested_searches_payload(
     claims_path: Path | None = None,
     targets: ProfileTargets | None = None,
     enabled_portals: Collection[str] | None = None,
+    level: str | None = None,
 ) -> list[dict[str, Any]]:
     """The profile's claims DB + targets as JSON-ready search dicts.
 
@@ -213,6 +233,7 @@ def suggested_searches_payload(
             claims,
             targets if targets is not None else DEFAULT_PROFILE_TARGETS,
             portals=portals,
+            level=level,
         )
     ]
 
