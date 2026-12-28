@@ -184,6 +184,25 @@ The commands below are for **PowerShell**.
 If the bot still answers after you stopped the task, end the leftover
 `python.exe` (or `uv.exe`) process in Task Manager.
 
+**Update and restart in one step.** `scripts\restart_bot.ps1` runs
+`git pull --ff-only`, ends the task, closes the window it opened and any
+leftover bot of this folder, and starts the task again. If the pull fails it
+stops there and leaves the bot running. Give it your task name:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\restart_bot.ps1 -TaskName lazyhunt
+```
+
+To type just `lhrestart` from any folder, add a function to your PowerShell
+profile (`notepad $PROFILE`, create the file if it is missing):
+
+```powershell
+function lhrestart { powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\lazyhunt\scripts\restart_bot.ps1" -TaskName lazyhunt }
+```
+
+If PowerShell then refuses to load the profile, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
 For a quick run without a task, open PowerShell in the `lazyhunt` folder and
 run `uv run bot.py`; it stops when you close the window.
 

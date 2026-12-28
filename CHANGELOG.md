@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-28
+
+One command to update and restart the bot on Windows.
+
+### Added
+
+- Windows: `scripts\restart_bot.ps1` pulls the latest code and restarts the bot's scheduled task in one step, closing the old bot window and any leftover bot first (see [running.md](docs/running.md)).
+
 ## [2.1.0] - 2026-12-28
 
 Internships stand out on their cards and get their own suggested searches, and Options › Searches catches duplicate searches.
@@ -341,7 +349,8 @@ First public release.
 - Optional read-only Gmail status proposals for application replies.
 - `cli.py init` interactive setup wizard.
 
-[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/SPujol98/lazyhunt/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/SPujol98/lazyhunt/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/SPujol98/lazyhunt/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/SPujol98/lazyhunt/compare/v2.0.0-beta.13...v2.0.0

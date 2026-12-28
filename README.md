@@ -537,7 +537,7 @@ Found a security problem? Please follow [SECURITY.md](SECURITY.md) instead of op
 
 ## Project status and limitations
 
-LazyHunt `v2.1.0` is its current stable release (see the [changelog](CHANGELOG.md)) and was built first for one person's job search in Spain.
+LazyHunt `v2.1.1` is its current stable release (see the [changelog](CHANGELOG.md)) and was built first for one person's job search in Spain.
 
 - Location rules ship for Catalonia and Spain; other regions need their own data.
 - Portal adapters depend on each site's page structure and can break when a site changes.
